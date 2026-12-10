@@ -1,0 +1,29 @@
+# Entornos y caché de Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Secretos y configuración local
+.env
+
+# Archivos de trabajo en ejecución (conservar estructura con .gitkeep)
+entrada/*
+!entrada/.gitkeep
+procesados/facturas/*
+!procesados/facturas/.gitkeep
+procesados/tickets/*
+!procesados/tickets/.gitkeep
+procesados/documentos/*
+!procesados/documentos/.gitkeep
+procesados/revisar/*
+!procesados/revisar/.gitkeep
+salida/gastos.xlsx
+salida/resumenes/*
+!salida/resumenes/.gitkeep
+
+# Temporales e IDE
+.DS_Store
+*.tmp
+.vscode/

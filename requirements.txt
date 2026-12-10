@@ -1,0 +1,8 @@
+pdfplumber
+PyMuPDF
+openpyxl
+python-dotenv
+watchdog
+pillow
+pytest
+streamlit

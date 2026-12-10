@@ -1,0 +1,59 @@
+Guia de Estudio: Arquitectura Hexagonal en Python
+
+La arquitectura hexagonal, tambien conocida como arquitectura de puertos y adaptadores, fue propuesta por Alistair Cockburn con el objetivo de aislar la logica de negocio del resto de las dependencias tecnicas como bases de datos, interfaces web o proveedores de IA.
+
+Principio 1: El nucleo (core) no depende de infraestructura. En Python esto significa que los modelos de dominio y las reglas de validacion viven en modulos puros, sin importar librerias externas de red, archivos Excel ni SDKs de modelos de lenguaje.
+
+Principio 2: Puertos y adaptadores. Los puertos definen contratos claros (por ejemplo mediante Protocol en Python), mientras que los adaptadores implementan esos contratos para hablar con Ollama, DashScope, pdfplumber u openpyxl. Gracias a esto, es posible probar toda la logica del negocio usando implementaciones falsas sin gastar dinero.
+
+Principio 3: Flujo en pipeline y seguridad operativa. En procesos administrativos como la clasificacion de facturas y apuntes, nunca se deben borrar archivos originales. Cuando un calculo contable no cuadra dentro de la tolerancia permitida o la confianza de la clasificacion es baja, el archivo se deriva automaticamente a una carpeta de revision humana.
+
+Guia de Estudio: Arquitectura Hexagonal en Python
+
+La arquitectura hexagonal, tambien conocida como arquitectura de puertos y adaptadores, fue propuesta por Alistair Cockburn con el objetivo de aislar la logica de negocio del resto de las dependencias tecnicas como bases de datos, interfaces web o proveedores de IA.
+
+Principio 1: El nucleo (core) no depende de infraestructura. En Python esto significa que los modelos de dominio y las reglas de validacion viven en modulos puros, sin importar librerias externas de red, archivos Excel ni SDKs de modelos de lenguaje.
+
+Principio 2: Puertos y adaptadores. Los puertos definen contratos claros (por ejemplo mediante Protocol en Python), mientras que los adaptadores implementan esos contratos para hablar con Ollama, DashScope, pdfplumber u openpyxl. Gracias a esto, es posible probar toda la logica del negocio usando implementaciones falsas sin gastar dinero.
+
+Principio 3: Flujo en pipeline y seguridad operativa. En procesos administrativos como la clasificacion de facturas y apuntes, nunca se deben borrar archivos originales. Cuando un calculo contable no cuadra dentro de la tolerancia permitida o la confianza de la clasificacion es baja, el archivo se deriva automaticamente a una carpeta de revision humana.
+
+Guia de Estudio: Arquitectura Hexagonal en Python
+
+La arquitectura hexagonal, tambien conocida como arquitectura de puertos y adaptadores, fue propuesta por Alistair Cockburn con el objetivo de aislar la logica de negocio del resto de las dependencias tecnicas como bases de datos, interfaces web o proveedores de IA.
+
+Principio 1: El nucleo (core) no depende de infraestructura. En Python esto significa que los modelos de dominio y las reglas de validacion viven en modulos puros, sin importar librerias externas de red, archivos Excel ni SDKs de modelos de lenguaje.
+
+Principio 2: Puertos y adaptadores. Los puertos definen contratos claros (por ejemplo mediante Protocol en Python), mientras que los adaptadores implementan esos contratos para hablar con Ollama, DashScope, pdfplumber u openpyxl. Gracias a esto, es posible probar toda la logica del negocio usando implementaciones falsas sin gastar dinero.
+
+Principio 3: Flujo en pipeline y seguridad operativa. En procesos administrativos como la clasificacion de facturas y apuntes, nunca se deben borrar archivos originales. Cuando un calculo contable no cuadra dentro de la tolerancia permitida o la confianza de la clasificacion es baja, el archivo se deriva automaticamente a una carpeta de revision humana.
+
+Guia de Estudio: Arquitectura Hexagonal en Python
+
+La arquitectura hexagonal, tambien conocida como arquitectura de puertos y adaptadores, fue propuesta por Alistair Cockburn con el objetivo de aislar la logica de negocio del resto de las dependencias tecnicas como bases de datos, interfaces web o proveedores de IA.
+
+Principio 1: El nucleo (core) no depende de infraestructura. En Python esto significa que los modelos de dominio y las reglas de validacion viven en modulos puros, sin importar librerias externas de red, archivos Excel ni SDKs de modelos de lenguaje.
+
+Principio 2: Puertos y adaptadores. Los puertos definen contratos claros (por ejemplo mediante Protocol en Python), mientras que los adaptadores implementan esos contratos para hablar con Ollama, DashScope, pdfplumber u openpyxl. Gracias a esto, es posible probar toda la logica del negocio usando implementaciones falsas sin gastar dinero.
+
+Principio 3: Flujo en pipeline y seguridad operativa. En procesos administrativos como la clasificacion de facturas y apuntes, nunca se deben borrar archivos originales. Cuando un calculo contable no cuadra dentro de la tolerancia permitida o la confianza de la clasificacion es baja, el archivo se deriva automaticamente a una carpeta de revision humana.
+
+Guia de Estudio: Arquitectura Hexagonal en Python
+
+La arquitectura hexagonal, tambien conocida como arquitectura de puertos y adaptadores, fue propuesta por Alistair Cockburn con el objetivo de aislar la logica de negocio del resto de las dependencias tecnicas como bases de datos, interfaces web o proveedores de IA.
+
+Principio 1: El nucleo (core) no depende de infraestructura. En Python esto significa que los modelos de dominio y las reglas de validacion viven en modulos puros, sin importar librerias externas de red, archivos Excel ni SDKs de modelos de lenguaje.
+
+Principio 2: Puertos y adaptadores. Los puertos definen contratos claros (por ejemplo mediante Protocol en Python), mientras que los adaptadores implementan esos contratos para hablar con Ollama, DashScope, pdfplumber u openpyxl. Gracias a esto, es posible probar toda la logica del negocio usando implementaciones falsas sin gastar dinero.
+
+Principio 3: Flujo en pipeline y seguridad operativa. En procesos administrativos como la clasificacion de facturas y apuntes, nunca se deben borrar archivos originales. Cuando un calculo contable no cuadra dentro de la tolerancia permitida o la confianza de la clasificacion es baja, el archivo se deriva automaticamente a una carpeta de revision humana.
+
+Guia de Estudio: Arquitectura Hexagonal en Python
+
+La arquitectura hexagonal, tambien conocida como arquitectura de puertos y adaptadores, fue propuesta por Alistair Cockburn con el objetivo de aislar la logica de negocio del resto de las dependencias tecnicas como bases de datos, interfaces web o proveedores de IA.
+
+Principio 1: El nucleo (core) no depende de infraestructura. En Python esto significa que los modelos de dominio y las reglas de validacion viven en modulos puros, sin importar librerias externas de red, archivos Excel ni SDKs de modelos de lenguaje.
+
+Principio 2: Puertos y adaptadores. Los puertos definen contratos claros (por ejemplo mediante Protocol en Python), mientras que los adaptadores implementan esos contratos para hablar con Ollama, DashScope, pdfplumber u openpyxl. Gracias a esto, es posible probar toda la logica del negocio usando implementaciones falsas sin gastar dinero.
+
+Principio 3: Flujo en pipeline y seguridad operativa. En procesos administrativos como la clasificacion de facturas y apuntes, nunca se deben borrar archivos originales. Cuando un calculo contable no cuadra dentro de la tolerancia permitida o la confianza de la clasificacion es baja, el archivo se deriva automaticamente a una carpeta de revision humana.

@@ -10,6 +10,7 @@ from src.core.modelos import Resultado
 from src.modulos.facturas import procesar_factura
 from src.modulos.organizador import organizar_archivo
 from src.modulos.resumenes import generar_resumen
+from src.servicios.archivos import mover_sin_sobrescribir
 from src.servicios.ia import ClienteIA
 
 
@@ -56,9 +57,18 @@ def _es_archivo_procesable(ruta: Path) -> bool:
     if not ruta.is_file():
         return False
     nombre = ruta.name
-    if nombre.startswith(".") or nombre.startswith("~$") or nombre.endswith(".tmp"):
+    if nombre.startswith(".") or nombre.startswith("~$") or nombre.lower().endswith(".tmp"):
         return False
     return True
+
+
+def _resguardar_si_existe(ruta: Path, dir_revisar: Path) -> str | None:
+    if ruta.exists() and ruta.is_file():
+        try:
+            return str(mover_sin_sobrescribir(ruta, dir_revisar))
+        except OSError:
+            return None
+    return None
 
 
 def procesar_archivo(
@@ -70,11 +80,23 @@ def procesar_archivo(
     config.asegurar_directorios()
     nombre_original = ruta_archivo.name
 
-    res_org = organizar_archivo(
-        ruta_archivo=ruta_archivo,
-        dir_procesados=config.dir_procesados,
-        ia=ia,
-    )
+    try:
+        res_org = organizar_archivo(
+            ruta_archivo=ruta_archivo,
+            dir_procesados=config.dir_procesados,
+            ia=ia,
+        )
+    except Exception as exc:
+        _resguardar_si_existe(ruta_archivo, config.dir_revisar)
+        return {
+            "archivo": nombre_original,
+            "estado": "error",
+            "categoria": "revisar",
+            "organizacion": None,
+            "procesamiento": None,
+            "mensaje": f"Error inesperado al organizar archivo ({exc}); resguardado en revisar/.",
+        }
+
     if res_org.estado != "ok":
         return {
             "archivo": nombre_original,
@@ -85,24 +107,48 @@ def procesar_archivo(
             "mensaje": res_org.mensaje,
         }
 
-    categoria = res_org.datos["categoria"]
-    ruta_clasificada = Path(res_org.datos["ruta_destino"])
+    datos_org = res_org.datos if isinstance(res_org.datos, dict) else {}
+    categoria = str(datos_org.get("categoria", "revisar"))
+    ruta_destino_raw = datos_org.get("ruta_destino")
+    if not ruta_destino_raw:
+        _resguardar_si_existe(ruta_archivo, config.dir_revisar)
+        return {
+            "archivo": nombre_original,
+            "estado": "error",
+            "categoria": "revisar",
+            "organizacion": res_org,
+            "procesamiento": None,
+            "mensaje": "El organizador no devolvió ruta_destino válida; resguardado en revisar/.",
+        }
+
+    ruta_clasificada = Path(str(ruta_destino_raw))
     res_proc: Resultado | None = None
 
-    if categoria in ("facturas", "tickets"):
-        res_proc = procesar_factura(
-            ruta_archivo=ruta_clasificada,
-            ruta_excel=config.ruta_excel,
-            ia=ia,
-            dir_revisar=config.dir_revisar,
-        )
-    elif categoria == "documentos":
-        res_proc = generar_resumen(
-            ruta_archivo=ruta_clasificada,
-            dir_salida=config.dir_resumenes,
-            ia=ia,
-            dir_revisar=config.dir_revisar,
-        )
+    try:
+        if categoria in ("facturas", "tickets"):
+            res_proc = procesar_factura(
+                ruta_archivo=ruta_clasificada,
+                ruta_excel=config.ruta_excel,
+                ia=ia,
+                dir_revisar=config.dir_revisar,
+            )
+        elif categoria == "documentos":
+            res_proc = generar_resumen(
+                ruta_archivo=ruta_clasificada,
+                dir_salida=config.dir_resumenes,
+                ia=ia,
+                dir_revisar=config.dir_revisar,
+            )
+    except Exception as exc:
+        _resguardar_si_existe(ruta_clasificada, config.dir_revisar)
+        return {
+            "archivo": nombre_original,
+            "estado": "error",
+            "categoria": categoria,
+            "organizacion": res_org,
+            "procesamiento": None,
+            "mensaje": f"Error inesperado al procesar '{categoria}' ({exc}); resguardado en revisar/.",
+        }
 
     estado_final = res_proc.estado if res_proc is not None else res_org.estado
     mensaje_final = res_proc.mensaje if res_proc is not None else res_org.mensaje

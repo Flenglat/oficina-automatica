@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Oficina Automática
+Comment=Automatización de facturas, tickets y resúmenes con IA
+Exec=bash -c 'cd "$(dirname "$1")" && ./lanzar.sh' _ %k
+Terminal=false
+Categories=Office;Utility;
+StartupNotify=true

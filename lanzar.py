@@ -1,32 +1,37 @@
 """Lanzador de escritorio para Oficina Automática.
 
-Arranca el servidor FastAPI en segundo plano y abre una ventana nativa
-con pywebview. Al cerrar la ventana, el servidor se detiene.
+Arranca el servidor FastAPI en un hilo en segundo plano y abre una ventana nativa
+con pywebview. Al cerrar la ventana, el servidor se detiene limpiamente.
+Compatible con ejecución directa en Python y con ejecutables empaquetados (PyInstaller).
 """
 
 from __future__ import annotations
 
-import subprocess
 import sys
+import threading
 import time
 import urllib.request
 from pathlib import Path
 
+import uvicorn
 import webview
 
 PUERTO = 8765
+HOST = "127.0.0.1"
 URL = f"http://localhost:{PUERTO}"
-RAIZ = Path(__file__).resolve().parent
 
-# Compatible con Windows, Linux y macOS
-if sys.platform == "win32":
-    PYTHON = RAIZ / ".venv" / "Scripts" / "python.exe"
+if getattr(sys, "frozen", False):
+    RAIZ = Path(sys.executable).resolve().parent
 else:
-    PYTHON = RAIZ / ".venv" / "bin" / "python"
-SERVIDOR = RAIZ / "escritorio" / "servidor.py"
+    RAIZ = Path(__file__).resolve().parent
+
+if str(RAIZ) not in sys.path:
+    sys.path.insert(0, str(RAIZ))
+
+from escritorio.servidor import app as fastapi_app  # noqa: E402
 
 
-def _esperar_servidor(url: str, intentos: int = 40, intervalo: float = 0.5) -> bool:
+def _esperar_servidor(url: str, intentos: int = 40, intervalo: float = 0.25) -> bool:
     for _ in range(intentos):
         try:
             urllib.request.urlopen(url + "/api/estado", timeout=2)
@@ -39,21 +44,20 @@ def _esperar_servidor(url: str, intentos: int = 40, intervalo: float = 0.5) -> b
 def main() -> int:
     print("Iniciando Oficina Automática...")
 
-    proceso = subprocess.Popen(
-        [
-            str(PYTHON), "-m", "uvicorn",
-            "escritorio.servidor:app",
-            "--host", "127.0.0.1",
-            "--port", str(PUERTO),
-            "--log-level", "warning",
-        ],
-        cwd=str(RAIZ),
+    config_uvicorn = uvicorn.Config(
+        fastapi_app,
+        host=HOST,
+        port=PUERTO,
+        log_level="warning",
     )
+    servidor = uvicorn.Server(config_uvicorn)
+    hilo_servidor = threading.Thread(target=servidor.run, daemon=True)
+    hilo_servidor.start()
 
     print("Esperando que el servidor esté listo...")
     if not _esperar_servidor(URL):
-        print("Error: el servidor no respondió. Revisa que el .env tenga la API key.")
-        proceso.terminate()
+        print("Error: el servidor no respondió. Revisa la configuración en .env.")
+        servidor.should_exit = True
         return 1
 
     print(f"Servidor activo en {URL}. Abriendo ventana...")
@@ -67,11 +71,12 @@ def main() -> int:
         resizable=True,
     )
 
-    def _al_cerrar():
-        proceso.terminate()
+    def _al_cerrar() -> None:
+        servidor.should_exit = True
 
     ventana.events.closing += _al_cerrar
     webview.start()
+    servidor.should_exit = True
     return 0
 
 

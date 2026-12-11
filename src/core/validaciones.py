@@ -3,8 +3,20 @@
 Regla de oro #1: este módulo no importa nada de `servicios/` ni `modulos/`.
 """
 
+from datetime import datetime
 import math
 from src.core.modelos import Factura, Resumen
+
+
+def _es_fecha_iso_valida(fecha: str) -> bool:
+    texto = fecha.strip()
+    if len(texto) != 10:
+        return False
+    try:
+        datetime.strptime(texto, "%Y-%m-%d")
+        return True
+    except ValueError:
+        return False
 
 
 def _es_numero_finito(valor: float) -> bool:
@@ -17,8 +29,8 @@ def validar_factura(factura: Factura, tolerancia: float = 0.01) -> tuple[bool, s
     Comprueba que `subtotal + impuestos` sea igual a `total` dentro de la
     tolerancia permitida (por defecto $0.01).
     """
-    if not factura.fecha or not factura.fecha.strip():
-        return False, "La factura no tiene fecha válida."
+    if not factura.fecha or not _es_fecha_iso_valida(factura.fecha):
+        return False, "La factura no tiene una fecha válida (se espera formato YYYY-MM-DD)."
 
     if not factura.proveedor or not factura.proveedor.strip():
         return False, "La factura no tiene proveedor válido."

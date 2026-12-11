@@ -5,7 +5,9 @@ Expone el pipeline Python como API REST que el frontend HTML consume.
 
 from __future__ import annotations
 
+from datetime import date
 import shutil
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +24,13 @@ from src.core.modelos import Factura
 from src.core.validaciones import validar_factura
 from src.servicios.almacen import calcular_hash_archivo, guardar_factura_excel
 
-RAIZ = Path(__file__).resolve().parent.parent
+if getattr(sys, "frozen", False):
+    RAIZ = Path(sys.executable).resolve().parent
+    DIR_UI = Path(getattr(sys, "_MEIPASS", RAIZ)) / "escritorio" / "ui"
+else:
+    RAIZ = Path(__file__).resolve().parent.parent
+    DIR_UI = RAIZ / "escritorio" / "ui"
+
 CONFIG = ConfiguracionOficina(raiz=RAIZ)
 CONFIG.asegurar_directorios()
 
@@ -35,7 +43,7 @@ app.add_middleware(
 )
 
 # Sirve el HTML/CSS/JS del escritorio directamente desde la raíz
-app.mount("/static", StaticFiles(directory=str(RAIZ / "escritorio" / "ui")), name="ui")
+app.mount("/static", StaticFiles(directory=str(DIR_UI)), name="ui")
 
 
 def _ia():
@@ -178,8 +186,9 @@ def registrar_corregida(nombre: str, datos: dict):
     ruta = CONFIG.dir_revisar / nombre
     if not ruta.exists():
         raise HTTPException(status_code=404, detail=f"No se encontró {nombre} en revisar/")
+    fecha_raw = str(datos.get("fecha", "")).strip() or date.today().isoformat()
     factura = Factura(
-        fecha=str(datos.get("fecha", "")).strip(),
+        fecha=fecha_raw,
         proveedor=str(datos.get("proveedor", "")).strip(),
         subtotal=float(datos.get("subtotal", 0)),
         impuestos=float(datos.get("impuestos", 0)),
@@ -198,4 +207,4 @@ def registrar_corregida(nombre: str, datos: dict):
 
 @app.get("/")
 def raiz():
-    return FileResponse(str(RAIZ / "escritorio" / "ui" / "index.html"))
+    return FileResponse(str(DIR_UI / "index.html"))

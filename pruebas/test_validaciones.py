@@ -52,6 +52,9 @@ def test_validar_factura_fuera_de_tolerancia() -> None:
     "kwargs",
     [
         {"fecha": "", "proveedor": "A", "subtotal": 10.0, "impuestos": 0.0, "total": 10.0},
+        {"fecha": "YYYY-MM-DD", "proveedor": "A", "subtotal": 10.0, "impuestos": 0.0, "total": 10.0},
+        {"fecha": "2026-02-30", "proveedor": "A", "subtotal": 10.0, "impuestos": 0.0, "total": 10.0},
+        {"fecha": "10/12/2026", "proveedor": "A", "subtotal": 10.0, "impuestos": 0.0, "total": 10.0},
         {"fecha": "2026-12-01", "proveedor": " ", "subtotal": 10.0, "impuestos": 0.0, "total": 10.0},
         {"fecha": "2026-12-01", "proveedor": "A", "subtotal": -1.0, "impuestos": 2.0, "total": 1.0},
         {"fecha": "2026-12-01", "proveedor": "A", "subtotal": 10.0, "impuestos": -1.0, "total": 9.0},

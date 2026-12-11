@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -500,7 +501,7 @@ def main() -> None:
                     with st.form(key=f"form_corr_{idx}_{ruta_rev.name}"):
                         st.markdown("**Registrar manualmente como factura o ticket corregido**")
                         f1, f2, f3 = st.columns([1, 2, 1])
-                        fecha_in = f1.text_input("Fecha (AAAA-MM-DD)", value="2026-12-10")
+                        fecha_in = f1.text_input("Fecha (AAAA-MM-DD)", value=date.today().isoformat())
                         prov_in = f2.text_input("Proveedor")
                         cat_in = f3.selectbox("Mover a", ["facturas", "tickets"])
                         n1, n2, n3 = st.columns(3)

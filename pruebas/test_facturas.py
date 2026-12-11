@@ -8,7 +8,13 @@ import pytest
 
 from pruebas.conftest import FakeClienteIA
 from src.modulos.facturas import procesar_factura
-from src.modulos.facturas.lector_facturas import _limpiar_monto
+from src.modulos.facturas.lector_facturas import (
+    _extraer_fecha_desde_nombre,
+    _extraer_fecha_desde_texto,
+    _limpiar_monto,
+    _normalizar_fecha,
+    _resolver_fecha_automatica,
+)
 from src.pipeline import ConfiguracionOficina
 from src.servicios.almacen import leer_facturas_excel
 from src.servicios.ia import ErrorServicioIA, LimiteGastoExcedidoError
@@ -436,3 +442,44 @@ def test_error_excel_corrupto_resguarda_en_revisar_sin_sobrescribir(
     assert not destino_pdf.exists()
     assert (entorno_oficina.dir_revisar / "factura_texto_real.pdf").read_bytes() == b"previo"
     assert (entorno_oficina.dir_revisar / "factura_texto_real_1.pdf").exists()
+
+
+@pytest.mark.parametrize(
+    ("valor", "esperado"),
+    [
+        ("2026-12-10", "2026-12-10"),
+        ("2026-12-10T14:35:00", "2026-12-10"),
+        ("2026/12/10 09:00", "2026-12-10"),
+        ("10/12/2026", "2026-12-10"),
+        ("10-12-2026", "2026-12-10"),
+        ("10/12/26", "2026-12-10"),
+        ("12/25/2026", "2026-12-25"),
+        ("10 de diciembre de 2026", "2026-12-10"),
+        ("10-dic-2026", "2026-12-10"),
+        ("Dec 10, 2026", "2026-12-10"),
+        ("Fecha: 05/03/2026", "2026-03-05"),
+        ("YYYY-MM-DD", ""),
+        ("N/A", ""),
+        ("2026-02-30", ""),
+        ("", ""),
+        (None, ""),
+    ],
+)
+def test_normalizar_fecha_formatos(valor: object, esperado: str) -> None:
+    assert _normalizar_fecha(valor) == esperado
+
+
+def test_extraer_fecha_desde_texto_prioriza_etiqueta_fecha() -> None:
+    texto = "Folio: 01/01/2020\nProveedor: Papelería\nFecha de emisión: 10 de diciembre de 2026\nTotal: 116.00"
+    assert _extraer_fecha_desde_texto(texto) == "2026-12-10"
+
+
+def test_resolver_fecha_automatica_cascada() -> None:
+    from datetime import date
+
+    assert _extraer_fecha_desde_nombre("ticket_20261205_cafe.png") == "2026-12-05"
+    assert _resolver_fecha_automatica({"fecha": ""}, "", "factura_2026-11-20.pdf") == "2026-11-20"
+    assert _resolver_fecha_automatica({"fecha": ""}, "", "ticket_sin_fecha.png") == date.today().isoformat()
+    assert _resolver_fecha_automatica({"fecha": None}, "", "ticket_sin_fecha.png") == ""
+
+

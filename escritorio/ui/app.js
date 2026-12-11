@@ -384,9 +384,18 @@
     </div>`;
   }
 
+  function hoyISO() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
   function tarjetaRevision(r, idx) {
     const [cls, lbl] = tipoIcono(r.nombre);
-    const corr = S.correcciones[r.nombre] || { subtotal: 0, impuestos: 0, total: 0, proveedor: "", fecha: "", categoria: "facturas" };
+    const corr = S.correcciones[r.nombre] || { subtotal: 0, impuestos: 0, total: 0, proveedor: "", fecha: hoyISO(), categoria: "facturas" };
+    if (!corr.fecha) corr.fecha = hoyISO();
     S.correcciones[r.nombre] = corr;
     const ok = cuadra(corr) && corr.proveedor && corr.fecha;
     return `<div class="rcard">
@@ -396,7 +405,7 @@
         <span class="badge b-revisar">revisar</span>
       </div>
       <div class="fixform" data-fix="${esc(r.nombre)}" style="margin-top:12px">
-        <label>Fecha<input class="input mono" data-k="fecha" value="${esc(corr.fecha)}"></label>
+        <label>Fecha<input type="date" class="input mono" data-k="fecha" value="${esc(corr.fecha)}"></label>
         <label>Proveedor<input class="input mono" data-k="proveedor" value="${esc(corr.proveedor)}"></label>
         <label>Subtotal<input class="input mono" data-k="subtotal" inputmode="decimal" value="${corr.subtotal}"></label>
         <label>Impuestos<input class="input mono" data-k="impuestos" inputmode="decimal" value="${corr.impuestos}"></label>

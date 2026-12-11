@@ -367,7 +367,14 @@
     return `
     <div class="grid g-main">
       <div class="card" style="align-self:start">
-        <div class="card-h"><h2>Pendientes de revisión</h2><span class="sub">${S.revisar.length} en procesados/revisar/</span></div>
+        <div class="card-h">
+          <h2>Pendientes de revisión</h2>
+          <span class="sub">${S.revisar.length} en procesados/revisar/</span>
+          <div class="right row">
+            <button class="btn sm ghost" data-act="refrescar-revisar">↻ Refrescar</button>
+            ${S.revisar.length ? `<button class="btn primary sm" data-act="reprocesar-todos">${S.procesando ? '<span class="spinner"></span> Procesando…' : `${I.play} Reprocesar todos`}</button>` : ""}
+          </div>
+        </div>
         <div>${S.revisar.length ? S.revisar.map((r, i) => tarjetaRevision(r, i)).join("") :
           `<div class="empty">${I.ok}<div style="margin-top:8px;font-weight:600">Nada pendiente</div><div class="small">Todo lo procesado cuadró correctamente.</div></div>`}</div>
       </div>
@@ -394,6 +401,28 @@
 
   function tarjetaRevision(r, idx) {
     const [cls, lbl] = tipoIcono(r.nombre);
+    const extArchivo = r.nombre.includes(".") ? r.nombre.split(".").pop().toLowerCase() : "";
+    const esDocumento = ["txt", "md", "csv"].includes(extArchivo);
+
+    // Documentos: solo botón de generar resumen
+    if (esDocumento) {
+      return `<div class="rcard">
+        <div class="qhead">
+          <span class="ficon ${cls}">${lbl}</span>
+          <div style="min-width:0;flex:1">
+            <div class="qname">${esc(r.nombre)}</div>
+            <div class="qmeta">${tamano(r.tam)} · documento de texto</div>
+          </div>
+          <span class="badge b-documentos">documento</span>
+        </div>
+        <div class="reason">${I.warn}<span>Este archivo es un documento. Al reprocesarlo se generará un resumen de 10 líneas + 5 preguntas en la sección <b>Resúmenes</b>.</span></div>
+        <div class="row wrap" style="margin-top:12px">
+          <button class="btn primary sm" data-act="reintentar-rev" data-nombre="${esc(r.nombre)}">${I.play} Generar resumen ahora</button>
+        </div>
+      </div>`;
+    }
+
+    // Facturas y tickets: formulario de corrección + botón reprocesar con IA
     const corr = S.correcciones[r.nombre] || { subtotal: 0, impuestos: 0, total: 0, proveedor: "", fecha: hoyISO(), categoria: "facturas" };
     if (!corr.fecha) corr.fecha = hoyISO();
     S.correcciones[r.nombre] = corr;
@@ -404,17 +433,23 @@
         <div style="min-width:0;flex:1"><div class="qname">${esc(r.nombre)}</div><div class="qmeta">${tamano(r.tam)}</div></div>
         <span class="badge b-revisar">revisar</span>
       </div>
-      <div class="fixform" data-fix="${esc(r.nombre)}" style="margin-top:12px">
-        <label>Fecha<input type="date" class="input mono" data-k="fecha" value="${esc(corr.fecha)}"></label>
-        <label>Proveedor<input class="input mono" data-k="proveedor" value="${esc(corr.proveedor)}"></label>
-        <label>Subtotal<input class="input mono" data-k="subtotal" inputmode="decimal" value="${corr.subtotal}"></label>
-        <label>Impuestos<input class="input mono" data-k="impuestos" inputmode="decimal" value="${corr.impuestos}"></label>
-        <label>Total<input class="input mono" data-k="total" inputmode="decimal" value="${corr.total}"></label>
-        <label>Categoría<select class="input" data-k="categoria"><option ${corr.categoria === "facturas" ? "selected" : ""}>facturas</option><option ${corr.categoria === "tickets" ? "selected" : ""}>tickets</option></select></label>
+      <div class="reason">${I.warn}<span>Montos descuadrados o confianza baja.</span></div>
+      <div class="row wrap" style="margin-top:10px">
+        <button class="btn primary sm" data-act="reintentar-rev" data-nombre="${esc(r.nombre)}">${I.play} Reprocesar con IA</button>
       </div>
-      <div class="row wrap" style="margin-top:12px">
-        <button class="btn primary sm" data-act="registrar-rev" data-nombre="${esc(r.nombre)}" ${ok ? "" : "disabled"}>${I.ok} Registrar en gastos.xlsx</button>
-        <button class="btn sm ghost" data-act="reintentar-rev" data-nombre="${esc(r.nombre)}">↩ Devolver a entrada/ y reprocesar</button>
+      <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line-2)">
+        <div class="small muted" style="margin-bottom:8px">O corrige manualmente:</div>
+        <div class="fixform" data-fix="${esc(r.nombre)}">
+          <label>Fecha<input type="date" class="input mono" data-k="fecha" value="${esc(corr.fecha)}"></label>
+          <label>Proveedor<input class="input mono" data-k="proveedor" value="${esc(corr.proveedor)}"></label>
+          <label>Subtotal<input class="input mono" data-k="subtotal" inputmode="decimal" value="${corr.subtotal}"></label>
+          <label>Impuestos<input class="input mono" data-k="impuestos" inputmode="decimal" value="${corr.impuestos}"></label>
+          <label>Total<input class="input mono" data-k="total" inputmode="decimal" value="${corr.total}"></label>
+          <label>Categoría<select class="input" data-k="categoria"><option ${corr.categoria === "facturas" ? "selected" : ""}>facturas</option><option ${corr.categoria === "tickets" ? "selected" : ""}>tickets</option></select></label>
+        </div>
+        <div class="row wrap" style="margin-top:10px">
+          <button class="btn sm" data-act="registrar-rev" data-nombre="${esc(r.nombre)}" ${ok ? "" : "disabled"}>${I.ok} Registrar corregida en gastos.xlsx</button>
+        </div>
       </div>
     </div>`;
   }
@@ -496,6 +531,50 @@
       return;
     }
 
+    if (act === "refrescar-revisar") {
+      S.revisar = await api("GET", "/api/revisar").catch(() => []);
+      pintar();
+      return;
+    }
+
+    if (act === "reprocesar-todos") {
+      if (S.procesando) return;
+      S.procesando = true;
+      pintar();
+      try {
+        const res = await api("POST", "/api/revisar/reprocesar-todos");
+        const ok = res.resultados.filter((r) => r.estado === "ok").length;
+        const rev = res.resultados.filter((r) => r.estado === "revisar").length;
+        const err = res.resultados.filter((r) => r.estado === "error").length;
+
+        res.resultados.forEach((r) => {
+          actividad(r.estado === "ok" ? "ok" : "revisar", r.archivo, r.mensaje, r.categoria);
+          if (r.estado === "ok" && r.factura) {
+            const f = r.factura;
+            toast(`✓ ${r.archivo} → ${f.proveedor} · ${f.fecha} · $${f.total}`, "ok");
+          } else if (r.estado === "ok") {
+            toast(`✓ ${r.archivo} → ${r.mensaje}`, "ok");
+          } else {
+            toast(`${r.archivo} → ${r.estado}: ${r.mensaje}`, "revisar");
+          }
+        });
+
+        await recargar();
+
+        // Si procesó facturas, ir a gastos automáticamente
+        const hayFacturas = res.resultados.some((r) => r.estado === "ok" && r.factura);
+        if (hayFacturas) {
+          setTimeout(() => { location.hash = "gastos"; }, 500);
+        }
+      } catch (err) {
+        toast(err.message, "error");
+      } finally {
+        S.procesando = false;
+        pintar();
+      }
+      return;
+    }
+
     if (act === "copiar-md") {
       const r = S.resumenes[S.resumenSel];
       try { await navigator.clipboard.writeText(r?.contenido || ""); toast("Copiado al portapapeles."); }
@@ -528,8 +607,17 @@
       try {
         const res = await api("POST", `/api/revisar/${encodeURIComponent(nombre)}/reenviar`);
         const tipo = res.estado === "ok" ? "ok" : "revisar";
-        toast(`${res.archivo} → ${res.estado}: ${res.mensaje}`, tipo);
         actividad(tipo, res.archivo, res.mensaje, res.categoria);
+
+        // Mostrar resultado con datos extraídos
+        if (res.estado === "ok" && res.factura) {
+          const f = res.factura;
+          toast(`✓ ${res.archivo} → ${f.proveedor} · ${f.fecha} · $${f.total}`, "ok");
+        } else if (res.estado === "ok" && res.ruta_salida) {
+          toast(`✓ ${res.archivo} → Resumen generado`, "ok");
+        } else {
+          toast(`${res.archivo} → ${res.estado}: ${res.mensaje}`, tipo);
+        }
         await recargar();
       } catch (err) { toast(err.message, "error"); }
       return;

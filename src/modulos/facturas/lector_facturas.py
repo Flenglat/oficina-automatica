@@ -315,8 +315,6 @@ def _construir_factura(datos: Any, archivo_origen: str) -> Factura:
 
 def _enviar_a_revision_si_aplica(ruta_archivo: Path, dir_revisar: Path | None) -> str | None:
     if dir_revisar is not None and ruta_archivo.exists():
-        if ruta_archivo.parent.resolve() == dir_revisar.resolve():
-            return str(ruta_archivo)
         destino = mover_sin_sobrescribir(ruta_archivo, dir_revisar)
         return str(destino)
     return None

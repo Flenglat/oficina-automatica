@@ -1,8 +1,7 @@
 """Lanzador de escritorio para Oficina Automática.
 
-Arranca Streamlit en segundo plano, espera a que el puerto esté listo
-y abre automáticamente el navegador en http://localhost:8501.
-Cierra el servidor cuando el usuario cierra la ventana del terminal.
+Arranca el servidor FastAPI en segundo plano y abre una ventana nativa
+con pywebview. Al cerrar la ventana, el servidor se detiene.
 """
 
 from __future__ import annotations
@@ -11,19 +10,21 @@ import subprocess
 import sys
 import time
 import urllib.request
-import webbrowser
 from pathlib import Path
 
-PUERTO = 8501
+import webview
+
+PUERTO = 8765
 URL = f"http://localhost:{PUERTO}"
 RAIZ = Path(__file__).resolve().parent
 PYTHON = RAIZ / ".venv" / "Scripts" / "python.exe"
+SERVIDOR = RAIZ / "escritorio" / "servidor.py"
 
 
-def _esperar_servidor(url: str, intentos: int = 30, intervalo: float = 1.0) -> bool:
+def _esperar_servidor(url: str, intentos: int = 40, intervalo: float = 0.5) -> bool:
     for _ in range(intentos):
         try:
-            urllib.request.urlopen(url, timeout=2)
+            urllib.request.urlopen(url + "/api/estado", timeout=2)
             return True
         except Exception:
             time.sleep(intervalo)
@@ -31,34 +32,41 @@ def _esperar_servidor(url: str, intentos: int = 30, intervalo: float = 1.0) -> b
 
 
 def main() -> int:
-    print("=" * 50)
-    print("  Oficina Automática")
-    print("=" * 50)
-    print(f"  Iniciando servidor en {URL} ...")
+    print("Iniciando Oficina Automática...")
 
     proceso = subprocess.Popen(
         [
-            str(PYTHON),
-            "-m", "streamlit", "run", str(RAIZ / "app.py"),
-            "--server.port", str(PUERTO),
-            "--server.headless", "true",
-            "--browser.gatherUsageStats", "false",
+            str(PYTHON), "-m", "uvicorn",
+            "escritorio.servidor:app",
+            "--host", "127.0.0.1",
+            "--port", str(PUERTO),
+            "--log-level", "warning",
         ],
         cwd=str(RAIZ),
     )
 
-    if _esperar_servidor(URL):
-        print(f"  Listo. Abriendo {URL} en el navegador...")
-        webbrowser.open(URL)
-    else:
-        print("  El servidor tardó demasiado. Abre manualmente:", URL)
-
-    print("  Presiona Ctrl+C para detener.\n")
-    try:
-        proceso.wait()
-    except KeyboardInterrupt:
-        print("\n  Cerrando Oficina Automática...")
+    print("Esperando que el servidor esté listo...")
+    if not _esperar_servidor(URL):
+        print("Error: el servidor no respondió. Revisa que el .env tenga la API key.")
         proceso.terminate()
+        return 1
+
+    print(f"Servidor activo en {URL}. Abriendo ventana...")
+
+    ventana = webview.create_window(
+        title="Oficina Automática",
+        url=URL,
+        width=1300,
+        height=840,
+        min_size=(900, 600),
+        resizable=True,
+    )
+
+    def _al_cerrar():
+        proceso.terminate()
+
+    ventana.events.closing += _al_cerrar
+    webview.start()
     return 0
 
 

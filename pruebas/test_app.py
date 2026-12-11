@@ -180,3 +180,52 @@ def test_app_streamlit_muestra_gastos_cuando_existe_excel(
     assert not at.exception
     valores_metricas = [m.value for m in at.metric]
     assert "$116.00" in valores_metricas
+
+
+def test_filtrar_gastos_y_correccion_manual_desde_revision(tmp_path: Path) -> None:
+    config_tmp = ConfiguracionOficina(raiz=tmp_path)
+    config_tmp.asegurar_directorios()
+
+    archivo_rev = config_tmp.dir_revisar / "factura_descuadrada.pdf"
+    archivo_rev.write_bytes(b"%PDF-1.4 contenido simulado")
+
+    ok_fallo, msg_fallo = app_modulo._registrar_factura_corregida(
+        ruta_revision=archivo_rev,
+        fecha="2026-12-10",
+        proveedor="Imprenta Sur",
+        subtotal=100.0,
+        impuestos=16.0,
+        total=120.0,
+        config=config_tmp,
+    )
+    assert not ok_fallo
+    assert "no es válida" in msg_fallo
+    assert archivo_rev.exists()
+
+    ok_exito, _ = app_modulo._registrar_factura_corregida(
+        ruta_revision=archivo_rev,
+        fecha="2026-12-10",
+        proveedor="Imprenta Sur",
+        subtotal=100.0,
+        impuestos=16.0,
+        total=116.0,
+        config=config_tmp,
+        categoria_destino="facturas",
+    )
+    assert ok_exito
+    assert not archivo_rev.exists()
+    assert (config_tmp.dir_procesados / "facturas" / "factura_descuadrada.pdf").exists()
+
+    df, total, err = app_modulo._cargar_datos_gastos(config_tmp.ruta_excel)
+    assert err is None and df is not None
+    assert total == pytest.approx(116.0)
+    assert len(app_modulo._filtrar_gastos(df, "imprenta")) == 1
+    assert len(app_modulo._filtrar_gastos(df, "inexistente")) == 0
+
+    otro_rev = config_tmp.dir_revisar / "pendiente.txt"
+    otro_rev.write_text("texto", encoding="utf-8")
+    ok_mov, destino, _ = app_modulo._reenviar_a_entrada(otro_rev, config_tmp)
+    assert ok_mov and destino is not None
+    assert destino.parent == config_tmp.dir_entrada
+    assert not otro_rev.exists()
+

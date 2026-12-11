@@ -17,7 +17,12 @@ import webview
 PUERTO = 8765
 URL = f"http://localhost:{PUERTO}"
 RAIZ = Path(__file__).resolve().parent
-PYTHON = RAIZ / ".venv" / "Scripts" / "python.exe"
+
+# Compatible con Windows, Linux y macOS
+if sys.platform == "win32":
+    PYTHON = RAIZ / ".venv" / "Scripts" / "python.exe"
+else:
+    PYTHON = RAIZ / ".venv" / "bin" / "python"
 SERVIDOR = RAIZ / "escritorio" / "servidor.py"
 
 

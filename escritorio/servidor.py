@@ -170,6 +170,30 @@ def listar_revisar():
     return [{"nombre": p.name, "tam": p.stat().st_size} for p in archivos]
 
 
+@app.post("/api/revisar/reprocesar-todos")
+def reprocesar_todos():
+    """Devuelve todos los archivos de revisar/ a entrada/ y los procesa."""
+    archivos = sorted(
+        (p for p in CONFIG.dir_revisar.iterdir() if _es_archivo_procesable(p)),
+        key=lambda p: p.name.lower(),
+    )
+    if not archivos:
+        return {"resultados": [], "mensaje": "No hay archivos pendientes en revisar/"}
+
+    ia = _ia()
+    resultados = []
+    for ruta in archivos:
+        destino = mover_sin_sobrescribir(ruta, CONFIG.dir_entrada)
+        resultado = procesar_archivo(destino, config=CONFIG, ia=ia)
+        resultados.append(_serializar_resultado(resultado))
+
+    return {
+        "resultados": resultados,
+        "llamadas_realizadas": ia.llamadas_realizadas,
+        "gasto_estimado_usd": ia.gasto_estimado_usd,
+    }
+
+
 @app.post("/api/revisar/{nombre}/reenviar")
 def reenviar_a_entrada(nombre: str):
     ruta = CONFIG.dir_revisar / nombre

@@ -59,6 +59,10 @@ class ConfiguracionIA:
     dashscope_url: str = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions"
     dashscope_modelo: str = "qwen-plus"
     dashscope_modelo_vision: str = "qwen-vl-plus"
+    openrouter_api_key: str = ""
+    openrouter_url: str = "https://openrouter.ai/api/v1/chat/completions"
+    openrouter_modelo: str = "qwen/qwen3-8b:free"
+    openrouter_modelo_vision: str = "qwen/qwen2.5-vl-7b-instruct:free"
     limite_gasto_usd: float = 1.00
     max_llamadas: int = 100
     timeout_segundos: int = 90
@@ -83,6 +87,14 @@ class ConfiguracionIA:
             ).strip(),
             dashscope_modelo=os.getenv("DASHSCOPE_MODELO", "qwen-plus").strip(),
             dashscope_modelo_vision=os.getenv("DASHSCOPE_MODELO_VISION", "qwen-vl-plus").strip(),
+            openrouter_api_key=os.getenv("OPENROUTER_API_KEY", "").strip(),
+            openrouter_url=os.getenv(
+                "OPENROUTER_URL", "https://openrouter.ai/api/v1/chat/completions"
+            ).strip(),
+            openrouter_modelo=os.getenv("OPENROUTER_MODELO", "qwen/qwen3-8b:free").strip(),
+            openrouter_modelo_vision=os.getenv(
+                "OPENROUTER_MODELO_VISION", "qwen/qwen2.5-vl-7b-instruct:free"
+            ).strip(),
             limite_gasto_usd=float(os.getenv("IA_LIMITE_GASTO_USD", "1.00")),
             max_llamadas=int(os.getenv("IA_MAX_LLAMADAS", "100")),
             timeout_segundos=int(os.getenv("IA_TIMEOUT_SEGUNDOS", "90")),
@@ -209,9 +221,13 @@ class ClienteQwen:
             texto, costo = self._llamar_dashscope(
                 prompt=prompt, sistema=sistema, ruta_imagen=ruta_imagen
             )
+        elif proveedor == "openrouter":
+            texto, costo = self._llamar_openrouter(
+                prompt=prompt, sistema=sistema, ruta_imagen=ruta_imagen
+            )
         else:
             raise ErrorServicioIA(
-                f"Proveedor de IA no soportado: {proveedor!r}. Usa 'ollama' o 'dashscope'."
+                f"Proveedor de IA no soportado: {proveedor!r}. Usa 'ollama', 'dashscope' u 'openrouter'."
             )
 
         self.llamadas_realizadas += 1
@@ -307,6 +323,56 @@ class ClienteQwen:
         if prompt_tokens == 0 and completion_tokens == 0:
             return self._COSTO_FALLBACK_DASHSCOPE_USD
         return round((prompt_tokens * 0.0004 + completion_tokens * 0.0012) / 1000.0, 6)
+
+    def _llamar_openrouter(
+        self,
+        prompt: str,
+        sistema: str,
+        ruta_imagen: Path | None,
+    ) -> tuple[str, float]:
+        if not self.config.openrouter_api_key:
+            raise ErrorServicioIA(
+                "Falta OPENROUTER_API_KEY en el entorno o archivo .env para usar OpenRouter."
+            )
+        modelo = (
+            self.config.openrouter_modelo_vision
+            if ruta_imagen
+            else self.config.openrouter_modelo
+        )
+        mensajes: list[dict[str, Any]] = []
+        if sistema:
+            mensajes.append({"role": "system", "content": sistema})
+
+        if ruta_imagen is not None:
+            b64, mime = _codificar_imagen_base64(ruta_imagen)
+            contenido_usuario: Any = [
+                {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}},
+                {"type": "text", "text": prompt},
+            ]
+        else:
+            contenido_usuario = prompt
+        mensajes.append({"role": "user", "content": contenido_usuario})
+
+        payload = {"model": modelo, "messages": mensajes}
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.config.openrouter_api_key}",
+            "HTTP-Referer": "https://github.com/oficina-automatica",
+            "X-Title": "Oficina Automatica",
+        }
+        respuesta = self._transport(
+            self.config.openrouter_url,
+            payload,
+            headers,
+            self.config.timeout_segundos,
+        )
+        elecciones = respuesta.get("choices", [])
+        if not elecciones:
+            raise ErrorServicioIA("Respuesta sin 'choices' desde OpenRouter.")
+        contenido = elecciones[0].get("message", {}).get("content", "")
+        if not contenido:
+            raise ErrorServicioIA(f"Respuesta vacía desde OpenRouter ({modelo}).")
+        return str(contenido), 0.0
 
 
 def crear_cliente_ia(env_path: Path | None = None) -> ClienteQwen:

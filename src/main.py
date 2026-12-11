@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import threading
 import time
@@ -18,7 +19,7 @@ from src.pipeline import (
     procesar_archivo,
     procesar_entrada,
 )
-from src.servicios.ia import ClienteQwen, crear_cliente_ia
+from src.servicios.ia import ClienteIA, crear_cliente_ia
 
 
 def _imprimir_resultado(res: dict[str, Any]) -> None:
@@ -28,7 +29,7 @@ def _imprimir_resultado(res: dict[str, Any]) -> None:
     print(f"  {icono} {res['archivo']} ({res['categoria']}) -> {res['mensaje']}")
 
 
-def _imprimir_resumen_lote(resultados: list[dict[str, Any]], ia: ClienteQwen) -> None:
+def _imprimir_resumen_lote(resultados: list[dict[str, Any]], ia: ClienteIA) -> None:
     if not resultados:
         print("No se encontraron archivos nuevos en entrada/.")
         return
@@ -37,43 +38,56 @@ def _imprimir_resumen_lote(resultados: list[dict[str, Any]], ia: ClienteQwen) ->
     for res in resultados:
         _imprimir_resultado(res)
 
+    llamadas = getattr(ia, "llamadas_realizadas", len(getattr(ia, "llamadas", [])))
+    gasto = float(getattr(ia, "gasto_estimado_usd", 0.0))
     print(
-        f"Resumen IA: {ia.llamadas_realizadas} llamada(s) | "
-        f"Gasto estimado: ${ia.gasto_estimado_usd:.4f} USD"
+        f"Resumen IA: {llamadas} llamada(s) | "
+        f"Gasto estimado: ${gasto:.4f} USD"
     )
 
 
 class _ManejadorEntrada(FileSystemEventHandler):
     """Escucha archivos nuevos en `entrada/` y ejecuta el pipeline de forma serializada."""
 
-    def __init__(self, config: ConfiguracionOficina, ia: ClienteQwen) -> None:
+    def __init__(
+        self,
+        config: ConfiguracionOficina,
+        ia: ClienteIA,
+        espera_estabilizacion: float = 0.5,
+    ) -> None:
         self.config = config
         self.ia = ia
+        self._espera_estabilizacion = max(0.0, float(espera_estabilizacion))
         self._lock = threading.Lock()
 
-    def _procesar_ruta(self, ruta_str: str) -> None:
-        ruta = Path(ruta_str)
+    def _procesar_ruta(self, ruta_raw: str | bytes) -> None:
+        ruta = Path(os.fsdecode(ruta_raw))
         if not _es_archivo_procesable(ruta):
             return
-        time.sleep(0.5)
+        if self._espera_estabilizacion > 0:
+            time.sleep(self._espera_estabilizacion)
         with self._lock:
-            if not ruta.exists():
+            if not _es_archivo_procesable(ruta):
                 return
             print(f"\nNuevo archivo detectado: {ruta.name}")
-            resultado = procesar_archivo(ruta, config=self.config, ia=self.ia)
-            _imprimir_resultado(resultado)
+            try:
+                resultado = procesar_archivo(ruta, config=self.config, ia=self.ia)
+                _imprimir_resultado(resultado)
+            except Exception as exc:
+                print(f"  [ERROR] {ruta.name} (revisar) -> Error inesperado en vigilancia: {exc}")
 
     def on_created(self, event: FileSystemEvent) -> None:
         if not event.is_directory:
-            self._procesar_ruta(str(event.src_path))
+            self._procesar_ruta(event.src_path)
 
     def on_moved(self, event: FileSystemEvent) -> None:
         if not event.is_directory and hasattr(event, "dest_path"):
-            self._procesar_ruta(str(event.dest_path))
+            self._procesar_ruta(event.dest_path)
 
 
-def vigilar_entrada(config: ConfiguracionOficina, ia: ClienteQwen) -> None:
+def vigilar_entrada(config: ConfiguracionOficina, ia: ClienteIA) -> None:
     """Procesa archivos existentes y mantiene vigilancia en vivo sobre `entrada/`."""
+    config.asegurar_directorios()
     print("Procesando archivos iniciales en entrada/...")
     _imprimir_resumen_lote(procesar_entrada(config=config, ia=ia), ia=ia)
 
@@ -87,8 +101,9 @@ def vigilar_entrada(config: ConfiguracionOficina, ia: ClienteQwen) -> None:
             time.sleep(1)
     except KeyboardInterrupt:
         print("\nDeteniendo Oficina Automática...")
+    finally:
         observador.stop()
-    observador.join()
+        observador.join()
 
 
 def construir_parser() -> argparse.ArgumentParser:
@@ -115,6 +130,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     raiz = args.raiz.resolve()
+    if raiz.exists() and not raiz.is_dir():
+        print(f"Error: la ruta --raiz no es un directorio: {raiz}", file=sys.stderr)
+        return 1
+
     config = ConfiguracionOficina(raiz=raiz)
     config.asegurar_directorios()
     ia = crear_cliente_ia(env_path=raiz / ".env")
@@ -126,10 +145,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.watch:
         vigilar_entrada(config=config, ia=ia)
-    else:
-        resultados = procesar_entrada(config=config, ia=ia)
-        _imprimir_resumen_lote(resultados, ia=ia)
-    return 0
+        return 0
+
+    resultados = procesar_entrada(config=config, ia=ia)
+    _imprimir_resumen_lote(resultados, ia=ia)
+    return 1 if any(r.get("estado") == "error" for r in resultados) else 0
 
 
 if __name__ == "__main__":

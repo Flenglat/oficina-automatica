@@ -4,7 +4,7 @@ import shutil
 from pathlib import Path
 
 from pruebas.conftest import FakeClienteIA
-from src.pipeline import ConfiguracionOficina, procesar_entrada
+from src.pipeline import ConfiguracionOficina, procesar_archivo, procesar_entrada
 from src.servicios.almacen import leer_facturas_excel
 
 DIR_MUESTRAS = Path(__file__).resolve().parent / "archivos_prueba"
@@ -97,3 +97,124 @@ def test_pipeline_punta_a_punta_cinco_archivos(entorno_oficina: ConfiguracionOfi
     assert "## Resumen (10 líneas)" in texto_md
     assert "## 5 Preguntas de estudio y respuestas" in texto_md
     assert "**5. ¿Pregunta 5?**" in texto_md
+
+
+def test_pipeline_procesar_archivo_inexistente_retorna_error(
+    entorno_oficina: ConfiguracionOficina,
+) -> None:
+    ia = FakeClienteIA()
+    res = procesar_archivo(
+        entorno_oficina.dir_entrada / "fantasma.pdf",
+        config=entorno_oficina,
+        ia=ia,
+    )
+    assert res["estado"] == "error"
+    assert res["categoria"] == "revisar"
+    assert res["procesamiento"] is None
+    assert len(ia.llamadas) == 0
+
+
+def test_pipeline_ignora_ocultos_temporales_y_subcarpetas(
+    entorno_oficina: ConfiguracionOficina,
+) -> None:
+    (entorno_oficina.dir_entrada / ".gitkeep").write_text("", encoding="utf-8")
+    (entorno_oficina.dir_entrada / ".DS_Store").write_bytes(b"\x00\x01")
+    (entorno_oficina.dir_entrada / "~$factura.xlsx").write_bytes(b"temp")
+    (entorno_oficina.dir_entrada / "descarga.tmp").write_text("parcial", encoding="utf-8")
+    (entorno_oficina.dir_entrada / "PARCIAL.TMP").write_text("parcial", encoding="utf-8")
+    (entorno_oficina.dir_entrada / "subcarpeta").mkdir()
+
+    ia = FakeClienteIA()
+    resultados = procesar_entrada(config=entorno_oficina, ia=ia)
+    assert resultados == []
+    assert len(ia.llamadas) == 0
+    assert (entorno_oficina.dir_entrada / ".gitkeep").exists()
+    assert (entorno_oficina.dir_entrada / "~$factura.xlsx").exists()
+    assert (entorno_oficina.dir_entrada / "descarga.tmp").exists()
+    assert (entorno_oficina.dir_entrada / "PARCIAL.TMP").exists()
+    assert (entorno_oficina.dir_entrada / "subcarpeta").is_dir()
+
+
+def test_pipeline_revisar_en_organizador_no_invoca_modulos_posteriores(
+    entorno_oficina: ConfiguracionOficina,
+) -> None:
+    archivo = entorno_oficina.dir_entrada / "desconocido.bin"
+    archivo.write_bytes(b"0101")
+
+    ia = FakeClienteIA()
+    res = procesar_archivo(archivo, config=entorno_oficina, ia=ia)
+
+    assert res["estado"] == "revisar"
+    assert res["categoria"] == "revisar"
+    assert res["procesamiento"] is None
+    assert (entorno_oficina.dir_revisar / "desconocido.bin").exists()
+    assert len(ia.llamadas) == 0
+
+
+def test_pipeline_factura_descuadrada_termina_en_revisar_sin_excel(
+    entorno_oficina: ConfiguracionOficina,
+) -> None:
+    archivo = entorno_oficina.dir_entrada / "factura_mala.txt"
+    archivo.write_text("Factura Subtotal 100 Impuestos 16 Total 999", encoding="utf-8")
+
+    def manejar_json(prompt: str, *_: object) -> dict:
+        if "Clasifica" in prompt:
+            return {"categoria": "factura", "confianza": 0.99, "razon": "Es factura"}
+        return {
+            "fecha": "2026-12-10",
+            "proveedor": "Proveedor Test",
+            "subtotal": 100.0,
+            "impuestos": 16.0,
+            "total": 999.0,
+        }
+
+    ia = FakeClienteIA(manejador_json=manejar_json)
+    res = procesar_archivo(archivo, config=entorno_oficina, ia=ia)
+
+    assert res["estado"] == "revisar"
+    assert res["categoria"] == "facturas"
+    assert res["procesamiento"] is not None
+    assert res["procesamiento"].estado == "revisar"
+    assert (entorno_oficina.dir_revisar / "factura_mala.txt").exists()
+    assert not (entorno_oficina.dir_procesados / "facturas" / "factura_mala.txt").exists()
+    assert leer_facturas_excel(entorno_oficina.ruta_excel) == []
+
+
+def test_pipeline_aisla_excepcion_inesperada_y_continua_lote(
+    entorno_oficina: ConfiguracionOficina,
+    monkeypatch,
+) -> None:
+    f1 = entorno_oficina.dir_entrada / "a_factura_falla.txt"
+    f1.write_text("Factura con datos suficientes.", encoding="utf-8")
+    f2 = entorno_oficina.dir_entrada / "b_apunte_ok.txt"
+    f2.write_text("Apuntes claros sobre sistemas distribuidos en Python.", encoding="utf-8")
+
+    def fallar_factura(*_: object, **__: object):
+        raise RuntimeError("Fallo inesperado en lector")
+
+    monkeypatch.setattr("src.pipeline.procesar_factura", fallar_factura)
+
+    def manejar_json(prompt: str, *_: object) -> dict:
+        if "Clasifica" in prompt:
+            if "a_factura_falla" in prompt:
+                return {"categoria": "factura", "confianza": 0.98, "razon": "Factura"}
+            return {"categoria": "documento", "confianza": 0.98, "razon": "Documento"}
+        return {
+            "titulo": "Sistemas Distribuidos",
+            "resumen": [f"Punto {i}" for i in range(1, 11)],
+            "preguntas": [
+                {"pregunta": f"P{i}", "respuesta": f"R{i}"} for i in range(1, 6)
+            ],
+        }
+
+    ia = FakeClienteIA(manejador_json=manejar_json)
+    resultados = procesar_entrada(config=entorno_oficina, ia=ia)
+
+    assert len(resultados) == 2
+    por_nombre = {r["archivo"]: r for r in resultados}
+    assert por_nombre["a_factura_falla.txt"]["estado"] == "error"
+    assert (entorno_oficina.dir_revisar / "a_factura_falla.txt").exists()
+    assert not (entorno_oficina.dir_procesados / "facturas" / "a_factura_falla.txt").exists()
+
+    assert por_nombre["b_apunte_ok.txt"]["estado"] == "ok"
+    assert (entorno_oficina.dir_resumenes / "b_apunte_ok_resumen.md").exists()

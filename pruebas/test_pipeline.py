@@ -6,6 +6,7 @@ from pathlib import Path
 from pruebas.conftest import FakeClienteIA
 from src.pipeline import ConfiguracionOficina, procesar_archivo, procesar_entrada
 from src.servicios.almacen import leer_facturas_excel
+from src.servicios.webhooks import ConfiguracionWebhooks, DespachadorWebhooks
 
 DIR_MUESTRAS = Path(__file__).resolve().parent / "archivos_prueba"
 
@@ -218,3 +219,35 @@ def test_pipeline_aisla_excepcion_inesperada_y_continua_lote(
 
     assert por_nombre["b_apunte_ok.txt"]["estado"] == "ok"
     assert (entorno_oficina.dir_resumenes / "b_apunte_ok_resumen.md").exists()
+
+
+def test_pipeline_webhook_facturas_y_tickets(entorno_oficina: ConfiguracionOficina) -> None:
+    # Configuración aislada para verificar destinos y adjunto sin red.
+    factura_path = entorno_oficina.dir_entrada / "factura.txt"
+    ticket_path = entorno_oficina.dir_entrada / "ticket.txt"
+    factura_path.write_text("CFDI folio fiscal RFC ABCD123456XYZ Factura", encoding="utf-8")
+    ticket_path.write_text("Ticket caja de venta", encoding="utf-8")
+    llamadas = []
+    hooks = DespachadorWebhooks(ConfiguracionWebhooks(webhook_facturas_url="https://fact.test", webhook_tickets_url="https://ticket.test"), lambda url,payload,headers,timeout: (llamadas.append((url,payload)) or (200,"ok")))
+    def manejar(prompt, ruta_imagen=None, sistema=""):
+        if "Clasifica el siguiente archivo" in prompt:
+            return {"categoria":"factura" if "factura.txt" in prompt else "ticket", "confianza":.99,"razon":"clasificado"}
+        return {"fecha":"2026-12-01","proveedor":"Test","subtotal":100,"impuestos":0,"total":100}
+    ia=FakeClienteIA(manejador_json=manejar)
+    procesar_archivo(factura_path, entorno_oficina, ia, hooks)
+    procesar_archivo(ticket_path, entorno_oficina, ia, hooks)
+    assert [x[0] for x in llamadas] == ["https://fact.test", "https://ticket.test"]
+    assert llamadas[1][1]["archivo"]["incluido"] is True
+    assert llamadas[1][1]["comprobante"]["categoria"] == "tickets"
+
+
+def test_pipeline_error_webhook_resguarda(entorno_oficina: ConfiguracionOficina) -> None:
+    p=entorno_oficina.dir_entrada/"factura.txt"
+    p.write_text("CFDI folio fiscal RFC ABCD123456XYZ Factura", encoding="utf-8")
+    hooks=DespachadorWebhooks(ConfiguracionWebhooks(webhook_facturas_url="https://fact.test",webhook_reintentos=0),lambda *a:(400,"no"))
+    def manejar(prompt,*_):
+        if "Clasifica el siguiente archivo" in prompt: return {"categoria":"factura","confianza":.99,"razon":"factura"}
+        return {"fecha":"2026-12-01","proveedor":"Test","subtotal":100,"impuestos":0,"total":100}
+    resultado=procesar_archivo(p,entorno_oficina,FakeClienteIA(manejador_json=manejar),hooks)
+    assert resultado["estado"]=="revisar"
+    assert (entorno_oficina.dir_revisar/"factura.txt").exists()

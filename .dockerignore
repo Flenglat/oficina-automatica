@@ -1,0 +1,14 @@
+.git
+.venv
+.env
+__pycache__
+**/__pycache__
+.pytest_cache
+prototipos
+entrada/*
+procesados/*/*
+salida/*.xlsx
+salida/resumenes/*.md
+salida/webhooks_config.json
+*.pyc
+*.pyo

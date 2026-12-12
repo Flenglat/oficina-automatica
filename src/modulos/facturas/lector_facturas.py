@@ -325,6 +325,7 @@ def procesar_factura(
     ruta_excel: Path,
     ia: ClienteIA,
     dir_revisar: Path | None = None,
+    categoria: str = "facturas",
 ) -> Resultado:
     """Única función de entrada del módulo Lector de Facturas.
 
@@ -416,6 +417,7 @@ def procesar_factura(
         )
         if fecha_auto:
             factura.fecha = fecha_auto
+    factura.categoria = categoria
 
     es_valida, motivo = validar_factura(factura, tolerancia=0.01)
     if not es_valida:

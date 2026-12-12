@@ -21,6 +21,7 @@ ENCABEZADOS_GASTOS = [
     "Archivo Origen",
     "Hash",
     "Registrado En",
+    "Categoria",
 ]
 
 
@@ -44,7 +45,7 @@ def _asegurar_libro(ruta_excel: Path) -> Workbook:
     ws.append(ENCABEZADOS_GASTOS)
 
     fuente_encabezado = Font(bold=True)
-    anchos = [14, 30, 14, 14, 14, 28, 20, 22]
+    anchos = [14, 30, 14, 14, 14, 28, 20, 22, 16]
     for idx, ancho in enumerate(anchos, start=1):
         celda = ws.cell(row=1, column=idx)
         celda.font = fuente_encabezado
@@ -101,6 +102,7 @@ def guardar_factura_excel(
             factura.archivo_origen,
             hash_archivo,
             marca_tiempo,
+            getattr(factura, "categoria", "facturas") or "facturas",
         ]
     )
 
@@ -134,6 +136,7 @@ def leer_facturas_excel(ruta_excel: Path) -> list[dict[str, Any]]:
                 "archivo_origen": fila[5],
                 "hash": fila[6],
                 "registrado_en": fila[7] if len(fila) > 7 else "",
+                "categoria": fila[8] if len(fila) > 8 and fila[8] else "facturas",
             }
         )
     wb.close()

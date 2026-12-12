@@ -10,7 +10,3 @@ fastapi
 uvicorn
 python-multipart
 pywebview
-fastapi
-uvicorn
-python-multipart
-pywebview

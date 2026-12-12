@@ -76,7 +76,10 @@ def test_regla_oro_3_solo_ia_py_usa_http_para_ia() -> None:
             continue
         imports = _obtener_imports(archivo)
         for mod in imports:
-            if archivo == RAIZ_SRC / "servicios" / "webhooks.py" and mod in ("urllib", "urllib.request", "urllib.error", "urllib.parse"):
+            if archivo in (
+                RAIZ_SRC / "servicios" / "webhooks.py",
+                RAIZ_SRC / "servicios" / "almacen_supabase.py",
+            ) and mod in ("urllib", "urllib.request", "urllib.error", "urllib.parse"):
                 continue
             for prohibido in prohibidos:
                 assert mod != prohibido and not mod.startswith(f"{prohibido}."), (

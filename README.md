@@ -70,7 +70,21 @@ oficina-automatica/
 
 ## Configuración y ejecución
 
-### 1. Activar entorno virtual
+### 1. Instalación limpia (Windows / macOS / Linux)
+
+- **Linux / macOS**:
+  ```bash
+  ./instalar.sh          # Crea .venv limpio, copia .env.example y prepara carpetas
+  ./lanzar.sh            # Abre la app de escritorio (o navegador con --web)
+  ```
+- **Windows**:
+  Ejecuta `instalar.bat` o haz doble clic en `Oficina Automatica.bat`.
+- **Docker Compose** (persistencia en volumen `/data`):
+  ```bash
+  docker compose up -d
+  ```
+
+### 2. Activar entorno virtual manualmente (desarrollo)
 
 - **Linux / macOS**:
   ```bash
@@ -81,14 +95,15 @@ oficina-automatica/
   .venv\Scripts\Activate.ps1
   ```
 
-### 2. Configurar variables de entorno (`.env`)
+### 3. Configurar variables de entorno (`.env`)
 
 Copia `.env.example` a `.env` (nunca subas `.env` a Git):
 ```bash
 cp .env.example .env
 ```
+Para separar los datos persistentes (`entrada/`, `procesados/`, `salida/`) del código fuente o montarlos en un volumen en la nube, define `OFICINA_DATA_DIR=/ruta/persistente`.
 
-### 3. Preparar Qwen con Ollama (local, gratis y privado)
+### 4. Preparar Qwen con Ollama (local, gratis y privado)
 
 ```bash
 ollama serve
@@ -96,15 +111,17 @@ ollama pull qwen2.5:7b
 ollama pull qwen2.5vl:7b
 ```
 
-Para usar el respaldo en la nube (**DashScope**), cambia en `.env`:
+Para usar el respaldo en la nube (**OpenRouter** o **DashScope**), cambia en `.env`:
 ```dotenv
-IA_PROVEEDOR=dashscope
-DASHSCOPE_API_KEY=tu_clave_aqui
+IA_PROVEEDOR=openrouter
+OPENROUTER_API_KEY=tu_clave_aqui
 ```
 
-### 4. Ejecutar el programa y pruebas
+### 5. Ejecutar el programa y pruebas
 
 ```bash
+python lanzar.py                # Interfaz web adaptable (móvil/tablet/escritorio)
+python lanzar.py --web          # Fuerza apertura en navegador predeterminado
 python main.py                  # Procesa una vez entrada/
 python main.py --watch          # Vigila entrada/ en vivo con watchdog
 streamlit run app.py            # Interfaz visual opcional

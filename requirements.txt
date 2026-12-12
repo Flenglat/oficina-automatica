@@ -4,9 +4,11 @@ openpyxl
 python-dotenv
 watchdog
 pillow
+cryptography
 pytest
 streamlit
 fastapi
 uvicorn
 python-multipart
 pywebview
+httpx

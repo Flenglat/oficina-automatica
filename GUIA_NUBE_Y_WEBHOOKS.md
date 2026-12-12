@@ -157,7 +157,49 @@ El `Dockerfile` del repositorio está listo para Hugging Face Spaces (usuario no
      - `WEBHOOK_TOKEN` (opcional, recomendado)
 5. El Space compilará la imagen con `Dockerfile` y arrancará FastAPI en el puerto `7860`. Cuando aparezca **Running**, abre la pestaña **App**.
 
-> **Importante sobre persistencia en Spaces gratuitos:** El sistema de archivos del contenedor es efímero si el Space se reinicia o reconstruye. Conecta los webhooks para respaldar automáticamente cada factura, ticket y archivo en Google Drive / Google Sheets / Notion.
+> **Importante sobre persistencia en Spaces gratuitos:** El sistema de archivos del contenedor es efímero si el Space se reinicia o reconstruye. Configura **Supabase** (sección 2b abajo) para guardar gastos, resúmenes, pendientes y trazas en PostgreSQL y tus archivos en Supabase Storage, o conecta webhooks para respaldar automáticamente en Google Drive / Sheets / Notion.
+
+---
+
+## 2b. Persistencia y Multiusuario con Supabase (Auth + PostgreSQL + Storage)
+
+Para habilitar cuentas multiusuario (Google + correo/contraseña), aislamiento por `user_id` (RLS) y persistencia fuera del disco efímero:
+
+1. Crea un proyecto gratuito en [supabase.com](https://supabase.com/).
+2. Abre **SQL Editor** en Supabase y ejecuta una sola vez [`supabase_schema.sql`](./supabase_schema.sql) (crea o migra las 5 tablas con `user_id`, habilita RLS, crea el bucket `oficina-automatica` y protege las carpetas `{user_id}/...` en Storage).
+3. En **Project Settings → API** copia:
+   - `SUPABASE_URL`
+   - `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...`)
+   - `SUPABASE_JWKS_URL` (`https://<tu-proyecto>.supabase.co/auth/v1/.well-known/jwks.json`)
+   - `SUPABASE_SECRET_KEY` (opcional en backend, nunca se expone al navegador)
+4. Activar **Google** en **Supabase Auth**:
+   - Ve a **Google Cloud Console → APIs y servicios → Credenciales → Crear ID de cliente OAuth** (tipo *Aplicación web*).
+   - En **URI de redireccionamiento autorizados**, agrega: `https://<tu-proyecto>.supabase.co/auth/v1/callback`.
+   - En **Supabase → Authentication → Sign In / Providers → Google**, pega tu **Client ID** y **Client Secret** y guarda.
+   - En **Supabase → Authentication → URL Configuration**, configura **Site URL** (ej. `http://127.0.0.1:8765` en local o `https://tu-app.onrender.com` en producción) y añade las URLs permitidas en **Redirect URLs** (`http://127.0.0.1:8765/**`, `http://localhost:8765/**`, `https://tu-app.onrender.com/**`).
+5. Variables de entorno:
+   ```dotenv
+   SUPABASE_URL=https://tu-proyecto.supabase.co
+   SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+   SUPABASE_JWKS_URL=https://tu-proyecto.supabase.co/auth/v1/.well-known/jwks.json
+   SUPABASE_BUCKET=oficina-automatica
+   SUPABASE_HABILITADO=true
+   ```
+
+> **Respaldo local automático:** Si faltan credenciales de Supabase o se desactiva (`SUPABASE_HABILITADO=false`), la aplicación funciona sin errores en modo local (`entrada/`, `procesados/`, `salida/`).
+
+---
+
+## 3b. Despliegue propio con Docker Compose y volumen persistente
+
+El archivo `docker-compose.yml` monta el volumen `oficina_datos` en `/data` con `OFICINA_DATA_DIR=/data` y habilita `host.docker.internal` para conectar con Ollama local desde Windows, macOS o Linux:
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+La instancia expone el health check `/api/salud`, el diagnóstico `/api/despliegue` y conserva `gastos.xlsx`, `webhooks_config.json`, `estado_sistema.json` y `resumenes/` entre reinicios del contenedor.
 
 ---
 
@@ -178,3 +220,23 @@ El archivo `render.yaml` define el servicio web Docker listo para desplegar como
 6. Cuando el health check `/api/salud` responda `200 OK`, tu instancia quedará disponible en `https://<tu-servicio>.onrender.com`.
 
 > **Nota sobre el plan gratuito de Render:** Las instancias gratuitas entran en reposo tras unos minutos sin tráfico y su disco es efímero al reiniciar o redesplegar. Usa webhooks si necesitas conservar registros y archivos fuera del contenedor.
+
+---
+
+## 5. Seguridad, privacidad, observabilidad y control de costos
+
+Cuando despliegues en la nube (Render / Hugging Face Spaces), configura además estas protecciones:
+
+- **Autenticación y roles RBAC (`src/servicios/seguridad.py`):**
+  - Activa `OFICINA_AUTH_REQUERIDA=true` y define `OFICINA_API_TOKEN` (rol `admin`). Opcionalmente define `OFICINA_OPERADOR_TOKEN` (`operador`) y `OFICINA_LECTOR_TOKEN` (`lector`).
+  - Restringe `CORS_ORIGINS` a los dominios reales de tu frontend.
+- **Privacidad (`src/servicios/privacidad.py`):**
+  - `PRIVACIDAD_REDACTAR_PII_NUBE=true`: enmascara tarjetas (Luhn), CLABE/IBAN, CURP, correos, teléfonos y credenciales antes de enviar prompts a la nube.
+  - `PRIVACIDAD_ZERO_RETENTION=true`: envía `provider.data_collection = "deny"` a OpenRouter.
+  - `PRIVACIDAD_SOLO_LOCAL=true`: bloquea cualquier proveedor externo y permite únicamente `ollama`.
+  - Protección SSRF en webhooks (`WEBHOOK_PERMITIR_REDES_PRIVADAS=false` por defecto).
+- **Límites y costos de proveedores (`src/servicios/ia.py`):**
+  - Uso y costo acumulados en `salida/uso_ia.json` con cálculo por proveedor/modelo, tope de llamadas (`IA_MAX_LLAMADAS`), presupuesto (`IA_LIMITE_GASTO_USD`), tasa por minuto (`IA_RPM_MAX`), tamaño de prompt (`IA_MAX_CHARS_PROMPT`), reintentos y respaldo (`IA_PROVEEDOR_RESPALDO`).
+- **Observabilidad (`src/servicios/observabilidad.py`):**
+  - Logs JSON estructurados con `trace_id` (`X-Request-ID`) y enmascaramiento automático de secretos.
+  - Endpoints `GET /api/metricas`, `GET /api/metricas/prometheus`, `GET /api/auditoria` y `GET /api/salud/detalle`.

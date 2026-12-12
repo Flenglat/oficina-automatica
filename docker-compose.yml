@@ -1,0 +1,44 @@
+services:
+  oficina-automatica:
+    build: .
+    container_name: oficina-automatica
+    ports:
+      - "${PORT:-7860}:7860"
+    environment:
+      PORT: "7860"
+      OFICINA_DATA_DIR: /data
+      OFICINA_MODO_DESPLIEGUE: docker
+      IA_PROVEEDOR: ${IA_PROVEEDOR:-openrouter}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODELO: ${OPENROUTER_MODELO:-qwen/qwen3-8b:free}
+      OPENROUTER_MODELO_VISION: ${OPENROUTER_MODELO_VISION:-qwen/qwen2.5-vl-7b-instruct:free}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODELO: ${OLLAMA_MODELO:-qwen2.5:7b}
+      OLLAMA_MODELO_VISION: ${OLLAMA_MODELO_VISION:-qwen2.5vl:7b}
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
+      IA_LIMITE_GASTO_USD: ${IA_LIMITE_GASTO_USD:-1.00}
+      IA_MAX_LLAMADAS: ${IA_MAX_LLAMADAS:-100}
+      WEBHOOK_FACTURAS_URL: ${WEBHOOK_FACTURAS_URL:-}
+      WEBHOOK_TICKETS_URL: ${WEBHOOK_TICKETS_URL:-}
+      WEBHOOK_REVISAR_URL: ${WEBHOOK_REVISAR_URL:-}
+      WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:-}
+      WEBHOOK_INCLUIR_ARCHIVO: ${WEBHOOK_INCLUIR_ARCHIVO:-true}
+      WEBHOOK_MAX_MB: ${WEBHOOK_MAX_MB:-5}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      SUPABASE_BUCKET: ${SUPABASE_BUCKET:-oficina-automatica}
+      SUPABASE_HABILITADO: ${SUPABASE_HABILITADO:-true}
+    volumes:
+      - oficina_datos:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7860/api/salud', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  oficina_datos:

@@ -4,6 +4,9 @@ __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+dist/
+build/
+*.spec
 
 # Secretos y configuración local
 .env
@@ -20,6 +23,20 @@ procesados/documentos/*
 procesados/revisar/*
 !procesados/revisar/.gitkeep
 salida/gastos.xlsx
+salida/webhooks_config.json
+salida/supabase_config.json
+salida/webhooks_historial.json
+salida/webhooks_cola.json
+salida/estado_sistema.json
+salida/orquestacion.db*
+salida/privacidad_config.json
+salida/uso_ia.json
+salida/metricas.json
+salida/auditoria.jsonl
+salida/trazabilidad.json
+salida/acciones.json
+salida/.respaldo_deshacer/
+salida/arranque.log
 salida/resumenes/*
 !salida/resumenes/.gitkeep
 

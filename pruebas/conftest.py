@@ -64,3 +64,19 @@ def entorno_oficina(tmp_path: Path) -> ConfiguracionOficina:
     config = ConfiguracionOficina(raiz=tmp_path)
     config.asegurar_directorios()
     return config
+
+
+@pytest.fixture(autouse=True)
+def _aislar_supabase_en_pruebas(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Evita que pruebas locales carguen credenciales reales de Supabase desde `.env`."""
+    for var in (
+        "SUPABASE_URL",
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "SUPABASE_SECRET_KEY",
+        "SUPABASE_KEY",
+        "SUPABASE_PUBLISHABLE_KEY",
+        "SUPABASE_ANON_KEY",
+        "SUPABASE_JWKS_URL",
+        "SUPABASE_JWT_SECRET",
+    ):
+        monkeypatch.setenv(var, "")

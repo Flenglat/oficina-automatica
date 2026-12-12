@@ -2,57 +2,152 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Oficina Automática</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#181e2c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Inicio — Oficina Automática</title>
+  <script>
+    (() => {
+      try {
+        const pref = localStorage.getItem("oa-theme") || "system";
+        let resolved = pref;
+        if (pref === "system") {
+          if (window.matchMedia("(prefers-contrast: more)").matches) resolved = "high-contrast";
+          else if (window.matchMedia("(prefers-color-scheme: dark)").matches) resolved = "dark";
+          else resolved = "light";
+        }
+        document.documentElement.dataset.theme = resolved;
+        document.documentElement.dataset.themePref = pref;
+      } catch {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/tokens.css">
   <link rel="stylesheet" href="/static/estilos.css">
 </head>
-<body>
+<body data-advanced="false">
+  <a class="skip-link" href="#view">Saltar al contenido principal</a>
+
   <div class="app">
-    <aside class="sidebar" id="sidebar">
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="Menú lateral">
       <div class="brand">
-        <div class="brand-mark">OA</div>
-        <div>
+        <div class="brand-mark" aria-hidden="true">OA</div>
+        <div class="brand-text">
           <div class="brand-name">Oficina Automática</div>
-          <div class="brand-sub">Nube y escritorio · v0.2</div>
+          <div class="brand-sub">Tu asistente administrativo IA</div>
         </div>
+        <button type="button" class="btn ghost sm sidebar-close" id="closeMenuBtn" aria-label="Cerrar menú">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
-      <nav class="nav" id="nav">
-        <a href="#panel" data-view="panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Panel</a>
-        <a href="#procesar" data-view="procesar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>Entrada y proceso<span class="count" data-count="entrada">0</span></a>
-        <div class="nav-label">Resultados</div>
-        <a href="#gastos" data-view="gastos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z" transform="translate(0 1) scale(1 .92)"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Gastos<span class="count" data-count="gastos">0</span></a>
-        <a href="#resumenes" data-view="resumenes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>Resúmenes<span class="count" data-count="resumenes">0</span></a>
-        <a href="#revisar" data-view="revisar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M11 8v3M11 14h.01"/></svg>Revisión humana<span class="count warn" data-count="revisar">0</span></a>
-        <div class="nav-label">Sistema</div>
-        <a href="#config" data-view="config"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>IA y Webhooks</a>
+
+      <nav class="nav" id="nav" aria-label="Vistas principales">
+        <a href="#panel" data-view="panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg><span>Inicio y carga</span><span class="count hidden" data-count="entrada" aria-label="archivos pendientes">0</span></a>
+        <div class="nav-label" role="presentation">Tus documentos</div>
+        <a href="#gastos" data-view="gastos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z" transform="translate(0 1) scale(1 .92)"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Gastos</span><span class="count" data-count="gastos">0</span></a>
+        <a href="#resumenes" data-view="resumenes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Resúmenes</span><span class="count" data-count="resumenes">0</span></a>
+        <a href="#revisar" data-view="revisar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M11 8v3M11 14h.01"/></svg><span>Por revisar</span><span class="count warn" data-count="revisar">0</span></a>
+        <a href="#config" data-view="config"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/></svg><span>Nube y ajustes</span><span class="count warn hidden" data-count="webhooksPend">0</span></a>
+
+        <div class="nav-label adv-only" role="presentation">Modo avanzado</div>
+        <a href="#procesar" data-view="procesar" class="adv-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span>Cola técnica y vigilancia</span><span class="count" data-count="entrada">0</span></a>
+        <a href="#acciones" data-view="acciones" class="adv-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>Acciones y trazas</span><span class="count" data-count="trazas">0</span></a>
+        <a href="#orquestacion" data-view="orquestacion" class="adv-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 11 15M15.5 7.5 13 15M9 6h6"/></svg><span>Orquestación</span><span class="count" data-count="orquestacion">0</span></a>
+        <a href="#operacion" data-view="operacion" class="adv-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span>Operación y seguridad</span></a>
       </nav>
+
       <div class="side-foot">
-        <div class="rule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span>Nunca se borra ningún archivo. Lo dudoso va a <code>procesados/revisar/</code>.</span></div>
+        <div class="rule">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>Tus archivos nunca se borran. Cualquier cambio puede deshacerse.</span>
+        </div>
       </div>
     </aside>
 
     <div class="main">
       <header class="topbar">
-        <button class="btn ghost sm menu-btn" id="menuBtn" aria-label="Abrir menú"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
-        <div>
+        <button type="button" class="btn ghost sm menu-btn" id="menuBtn" aria-label="Abrir menú de navegación" aria-expanded="false" aria-controls="sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+        <div class="topbar-title">
           <div class="crumb" id="crumb">Oficina Automática</div>
-          <h1 id="title">Panel</h1>
+          <h1 id="title">Inicio</h1>
         </div>
         <div class="spacer"></div>
-        <span class="chip hide-sm" id="iaChip"><span class="dot"></span><span id="iaChipText">Ollama · qwen2.5:7b</span></span>
-        <span class="chip hide-sm hide-md" title="Control de gasto de src/servicios/ia.py">
-          <span class="meter"><span class="small muted">IA</span><span class="meter-bar"><span id="meterFill" style="width:0%"></span></span><span id="meterText" class="small">0/100</span></span>
-        </span>
-        <span class="chip" id="watchChip"><span class="dot warn" id="watchDot"></span><span id="watchText">Vigilancia apagada</span></span>
+        <div class="topbar-actions">
+          <button type="button" class="btn sm hidden" id="pendingTopBtn" data-act="ir-acciones" title="Ver cambios pendientes por aprobar">
+            <span class="dot warn" aria-hidden="true"></span><span id="pendingTopText">0 por aprobar</span>
+          </button>
+          <button type="button" class="btn sm hidden" id="undoTopBtn" data-act="deshacer-ultima" title="Deshacer el último cambio aplicado">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+            <span>Deshacer</span>
+          </button>
+          <button type="button" class="chip chip-btn hide-sm" id="storageChip" data-act="ir-config" title="Estado de persistencia en la nube o local">
+            <span class="dot warn" id="storageDot" aria-hidden="true"></span>
+            <span id="storageText">Local (respaldo)</span>
+          </button>
+          <div class="user-pill hidden" id="userPill">
+            <span class="user-avatar" id="userAvatar" aria-hidden="true">U</span>
+            <span class="user-name" id="userName">Usuario</span>
+            <button type="button" class="btn ghost sm" id="logoutTopBtn" data-act="cerrar-sesion" title="Cerrar sesión">Salir</button>
+          </div>
+          <div class="theme-control">
+            <label class="sr-only" for="themeSelect">Tema visual</label>
+            <select class="theme-select" id="themeSelect" aria-label="Tema visual">
+              <option value="system">Tema: Sistema</option>
+              <option value="light">Tema: Claro</option>
+              <option value="dark">Tema: Oscuro</option>
+              <option value="high-contrast">Tema: Alto contraste</option>
+            </select>
+          </div>
+
+          <div class="topbar-adv adv-only">
+            <span class="chip hide-sm" id="sseChip" title="Conexión en tiempo real (SSE)"><span class="dot warn" id="sseDot" aria-hidden="true"></span><span id="sseText">Conectando…</span></span>
+            <span class="chip hide-sm" id="iaChip"><span class="dot" aria-hidden="true"></span><span id="iaChipText">Ollama · qwen2.5:7b</span></span>
+            <span class="chip hide-sm hide-md" title="Control de gasto de src/servicios/ia.py">
+              <span class="meter">
+                <span class="small muted">IA</span>
+                <span class="meter-bar" id="meterBar" role="progressbar" aria-label="Llamadas a IA realizadas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="meterFill" style="width:0%"></span></span>
+                <span id="meterText" class="small">0/100</span>
+              </span>
+            </span>
+            <span class="chip hide-sm" id="authChip" title="Estado de acceso"><span class="dot" aria-hidden="true"></span><span id="authChipText">Acceso local</span></span>
+            <button type="button" class="chip chip-btn" id="watchChip" aria-pressed="false">
+              <span class="dot warn" id="watchDot" aria-hidden="true"></span>
+              <span id="watchText">Vigilancia apagada</span>
+            </button>
+          </div>
+
+          <button type="button" class="chip chip-btn" id="advModeBtn" aria-pressed="false" title="Mostrar u ocultar herramientas técnicas (SSE, vigilancia, trazas, orquestación, webhooks y operación)">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span id="advModeText">Modo avanzado</span>
+          </button>
+
+          <button type="button" class="chip chip-btn" id="chatToggleBtn" aria-expanded="true" aria-controls="aiDock" title="Mostrar u ocultar el chat del Asistente IA">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
+            <span>Asistente IA</span>
+            <span class="badge b-warn hidden" id="chatPendingBadge">0</span>
+          </button>
+        </div>
       </header>
-      <main class="content" id="view"></main>
+
+      <div class="workspace-shell" id="workspaceShell">
+        <main class="content" id="view" tabindex="-1"></main>
+        <aside class="ai-dock" id="aiDock" aria-label="Chat del Asistente IA"></aside>
+      </div>
     </div>
   </div>
-  <div class="toasts" id="toasts"></div>
-  <input type="file" id="filePicker" multiple hidden>
+
+  <div class="modal-backdrop hidden" id="modalBackdrop"></div>
+  <div class="sr-only" id="viewAnnouncer" aria-live="polite" aria-atomic="true"></div>
+  <div class="toasts" id="toasts" role="region" aria-label="Notificaciones" aria-live="polite" aria-relevant="additions"></div>
+  <input type="file" id="filePicker" multiple hidden aria-hidden="true" tabindex="-1">
   <script src="/static/app.js"></script>
 </body>
 </html>

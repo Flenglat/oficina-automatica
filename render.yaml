@@ -4,7 +4,17 @@ services:
     runtime: docker
     plan: free
     healthCheckPath: /api/salud
+    # Para persistencia en disco de pago en Render, cambia plan a starter,
+    # descomenta el bloque disk y fija OFICINA_DATA_DIR=/data:
+    # disk:
+    #   name: oficina-datos
+    #   mountPath: /data
+    #   sizeGB: 1
     envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: OFICINA_MODO_DESPLIEGUE
+        value: render
       - key: IA_PROVEEDOR
         value: openrouter
       - key: OPENROUTER_API_KEY
@@ -13,6 +23,10 @@ services:
         value: qwen/qwen3-8b:free
       - key: OPENROUTER_MODELO_VISION
         value: qwen/qwen2.5-vl-7b-instruct:free
+      - key: IA_LIMITE_GASTO_USD
+        value: "1.00"
+      - key: IA_MAX_LLAMADAS
+        value: "100"
       - key: WEBHOOK_FACTURAS_URL
         sync: false
       - key: WEBHOOK_TICKETS_URL
@@ -25,3 +39,25 @@ services:
         value: "true"
       - key: WEBHOOK_MAX_MB
         value: "5"
+      - key: OFICINA_AUTH_REQUERIDA
+        value: "true"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_JWKS_URL
+        sync: false
+      - key: SUPABASE_ADMIN_EMAILS
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: oficina-automatica
+      - key: SUPABASE_HABILITADO
+        value: "true"
+      - key: PRIVACIDAD_REDACTAR_PII_NUBE
+        value: "true"
+      - key: PRIVACIDAD_ZERO_RETENTION
+        value: "true"
+      - key: LOG_FORMATO
+        value: json

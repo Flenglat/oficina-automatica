@@ -4,11 +4,11 @@
 
 Ahora cada sistema operativo tiene su propio lanzador de **doble clic** que, la primera vez que se abre, crea automáticamente `.venv`, copia `.env.example` → `.env`, instala las dependencias de `requirements.txt` y abre la ventana nativa de **Oficina Automática**:
 
-| Sistema Operativo | Archivo para doble clic | Notas |
-| :--- | :--- | :--- |
-| **Windows** | `Oficina Automatica.bat` | Auto-instala en el primer uso y lanza con `pythonw.exe` (sin ventana negra). |
-| **macOS** | `Oficina Automatica.command` | Doble clic desde Finder (la primera vez macOS puede pedir confirmar en *Clic derecho → Abrir*). |
-| **Linux (Ubuntu/GNOME)** | `Oficina Automatica.desktop` | Clic derecho → **Permitir lanzar** (solo la primera vez) y luego doble clic como cualquier app. |
+| Sistema Operativo | Instalador limpio | Archivo para doble clic | Notas |
+| :--- | :--- | :--- | :--- |
+| **Windows** | `instalar.bat` | `Oficina Automatica.bat` | Verifica Python >= 3.10 (evita el stub de Microsoft Store), instala `.venv` y lanza con `pythonw.exe`. |
+| **macOS** | `./instalar.sh` | `Oficina Automatica.command` | Doble clic desde Finder (mantiene consola abierta si ocurre un error). En paquetes `.app` usa `~/Oficina Automatica`. |
+| **Linux (Ubuntu/GNOME)** | `./instalar.sh --acceso-directo` | `Oficina Automatica.desktop` | Si falta `pywebview` o cabeceras GTK, instala el modo navegador (`--web`) automáticamente. |
 
 > **Nota para Linux (menú de aplicaciones):** Si quieres que aparezca también en el menú de inicio de Ubuntu, copia `Oficina Automatica.desktop` a `~/.local/share/applications/` o mantén el icono en la carpeta/escritorio.
 

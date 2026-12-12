@@ -3,6 +3,7 @@ PyMuPDF
 openpyxl
 python-dotenv
 pillow
+cryptography
 fastapi
 uvicorn[standard]
 python-multipart

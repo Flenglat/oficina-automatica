@@ -4,11 +4,16 @@
 __pycache__
 **/__pycache__
 .pytest_cache
+dist
+build
+*.spec
 prototipos
 entrada/*
 procesados/*/*
 salida/*.xlsx
 salida/resumenes/*.md
 salida/webhooks_config.json
+salida/estado_sistema.json
+salida/arranque.log
 *.pyc
 *.pyo

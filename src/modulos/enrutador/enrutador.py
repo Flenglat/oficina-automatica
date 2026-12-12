@@ -58,7 +58,7 @@ def enrutar_comprobante(ruta_archivo: Path, ia: ClienteIA, webhooks: ClienteWebh
         if actual.parent.resolve()!=dest.resolve(): actual=mover_sin_sobrescribir(actual,dest)
     if factura is not None and tipo in ("factura","ticket"): factura.categoria=categoria_final
     if tipo=="revisar" and dir_revisar is not None and actual.parent.resolve()!=dir_revisar.resolve(): actual=mover_sin_sobrescribir(actual,dir_revisar)
-    base={"decision":decision,"categoria":categoria_final,"ruta_destino":str(actual),"webhook_enviado":False,"webhook_url":""}
+    base={"decision":decision,"categoria":categoria_final,"ruta_destino":str(actual),"webhook_enviado":False,"webhook_url":"","webhook_entregas":[]}
     if webhooks and webhooks.esta_configurado(tipo):
         try:
             enviado=webhooks.enviar_comprobante(tipo=tipo,ruta_archivo=actual,factura=factura,decision=decision,hash_archivo=hash_archivo)
@@ -66,5 +66,14 @@ def enrutar_comprobante(ruta_archivo: Path, ia: ClienteIA, webhooks: ClienteWebh
             if dir_revisar is not None and actual.exists() and actual.parent.resolve()!=dir_revisar.resolve(): actual=mover_sin_sobrescribir(actual,dir_revisar)
             base.update(categoria="revisar",ruta_destino=str(actual),webhook_error=str(exc))
             return Resultado("revisar",base,f"Falló el webhook; archivo resguardado en revisar/: {exc}")
-        base.update(webhook_enviado=True,webhook_url=enviado.get("url",""),webhook_status=enviado.get("status",0))
+        base.update(
+            webhook_enviado=True,
+            webhook_url=enviado.get("url",""),
+            webhook_status=enviado.get("status",0),
+            webhook_entregas=enviado.get("entregas",[]),
+            webhook_exitosos=enviado.get("exitosos",1),
+            webhook_fallidos=enviado.get("fallidos",0),
+        )
+        if enviado.get("webhook_error"):
+            base["webhook_error"] = enviado["webhook_error"]
     return Resultado("ok" if tipo!="revisar" else "revisar",base,f"Comprobante clasificado como {categoria_final}.")

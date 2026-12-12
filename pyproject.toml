@@ -1,3 +1,51 @@
-[pytest]
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "oficina-automatica"
+version = "0.2.0"
+description = "Automatización multiplataforma de facturas, tickets y resúmenes con IA."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pdfplumber",
+    "PyMuPDF",
+    "openpyxl",
+    "python-dotenv",
+    "pillow",
+    "fastapi",
+    "uvicorn[standard]",
+    "python-multipart",
+]
+
+[project.optional-dependencies]
+desktop = [
+    "watchdog",
+    "pywebview",
+]
+streamlit = [
+    "streamlit",
+]
+dev = [
+    "pytest",
+    "httpx",
+]
+all = [
+    "watchdog",
+    "pywebview",
+    "streamlit",
+    "pytest",
+    "httpx",
+]
+
+[project.scripts]
+oficina-automatica = "src.main:main"
+oficina-escritorio = "lanzar:main"
+
+[tool.setuptools.packages.find]
+include = ["src*", "escritorio*"]
+
+[tool.pytest.ini_options]
 testpaths = ["pruebas"]
 pythonpath = ["."]

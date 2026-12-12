@@ -163,8 +163,8 @@ class ConfiguracionIA:
     openrouter_modelo_vision: str = "openrouter/free"
     gemini_api_key: str = ""
     gemini_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
-    gemini_modelo: str = "gemini-2.5-flash"
-    gemini_modelo_vision: str = "gemini-2.5-flash"
+    gemini_modelo: str = "gemini-3.5-flash-lite"
+    gemini_modelo_vision: str = "gemini-3.5-flash-lite"
     limite_gasto_usd: float = 1.00
     max_llamadas: int = 100
     timeout_segundos: int = 90
@@ -208,8 +208,8 @@ class ConfiguracionIA:
                 "GEMINI_URL",
                 "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
             ).strip(),
-            gemini_modelo=os.getenv("GEMINI_MODELO", "gemini-2.5-flash").strip(),
-            gemini_modelo_vision=os.getenv("GEMINI_MODELO_VISION", "gemini-2.5-flash").strip(),
+            gemini_modelo=os.getenv("GEMINI_MODELO", "gemini-3.5-flash-lite").strip(),
+            gemini_modelo_vision=os.getenv("GEMINI_MODELO_VISION", "gemini-3.5-flash-lite").strip(),
             limite_gasto_usd=float(os.getenv("IA_LIMITE_GASTO_USD", "1.00")),
             max_llamadas=int(os.getenv("IA_MAX_LLAMADAS", "100")),
             timeout_segundos=int(os.getenv("IA_TIMEOUT_SEGUNDOS", "90")),

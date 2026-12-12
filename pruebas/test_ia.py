@@ -109,14 +109,14 @@ def test_cliente_gemini_texto_vision_y_costo_cero(tmp_path: Path) -> None:
 
     assert cliente.extraer_json("Clasifica esto") == {"ok": True}
     assert capturas[0][0].startswith("https://generativelanguage.googleapis.com/")
-    assert capturas[0][1]["model"] == "gemini-2.5-flash"
+    assert capturas[0][1]["model"] == "gemini-3.5-flash-lite"
     assert capturas[0][2]["Authorization"] == "Bearer clave-gemini"
     assert cliente.gasto_estimado_usd == 0.0
 
     img = tmp_path / "ticket.png"
     img.write_bytes(b"\x89PNG\r\n\x1a\nfakepng")
     cliente.analizar_imagen(img, "Lee este ticket")
-    assert capturas[1][1]["model"] == "gemini-2.5-flash"
+    assert capturas[1][1]["model"] == "gemini-3.5-flash-lite"
     assert cliente.gasto_estimado_usd == 0.0
 
 

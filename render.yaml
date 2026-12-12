@@ -20,9 +20,9 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODELO
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash-lite
       - key: GEMINI_MODELO_VISION
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash-lite
       - key: OPENROUTER_API_KEY
         sync: false
       - key: OPENROUTER_MODELO

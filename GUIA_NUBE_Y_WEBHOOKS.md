@@ -16,8 +16,8 @@ Con `IA_PROVEEDOR=auto` la app elige sola: si existe `GEMINI_API_KEY` usa Gemini
 ```dotenv
 IA_PROVEEDOR=auto
 GEMINI_API_KEY=tu-clave-de-google-ai-studio
-GEMINI_MODELO=gemini-2.5-flash
-GEMINI_MODELO_VISION=gemini-2.5-flash
+GEMINI_MODELO=gemini-3.5-flash-lite
+GEMINI_MODELO_VISION=gemini-3.5-flash-lite
 ```
 
 El nivel gratuito de Gemini incluye visión (para tickets en foto o PDF escaneado) y cuotas diarias mucho mayores que OpenRouter; los límites exactos aparecen en tu consola de Google AI Studio.

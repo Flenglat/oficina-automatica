@@ -33,6 +33,8 @@ services:
         value: "1.00"
       - key: IA_MAX_LLAMADAS
         value: "100"
+      - key: IA_MODO_DEMO
+        value: "true"
       - key: WEBHOOK_FACTURAS_URL
         sync: false
       - key: WEBHOOK_TICKETS_URL

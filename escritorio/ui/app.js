@@ -35,6 +35,7 @@
       tokens_salida: 0,
       rpm_max: 0,
       uso_por_proveedor: {},
+      modo_demo: { habilitado: true, activo: false, motivo: "" },
     },
     webhooks: {
       token_configurado: false,
@@ -808,6 +809,14 @@
     const prov = ia.proveedor || "?";
     const modelo = ia.modelo_texto || "?";
     $("#iaChipText").textContent = `${prov} · ${modelo}`;
+    const demo = ia.modo_demo || {};
+    const demoChip = $("#demoChip");
+    if (demoChip) {
+      demoChip.classList.toggle("hidden", !demo.activo);
+      demoChip.title = demo.activo
+        ? `Modo demo activo: ${demo.motivo || "el proveedor no está disponible"}. Valida los resultados antes de aprobarlos.`
+        : "La IA está usando el proveedor configurado";
+    }
     const llamadas = ia.llamadas_realizadas || 0;
     const maxLlamadas = ia.max_llamadas || 100;
     const pct = Math.min(100, (llamadas / (maxLlamadas || 1)) * 100);

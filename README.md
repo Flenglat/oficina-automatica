@@ -114,6 +114,8 @@ ollama pull qwen2.5vl:7b
 Para usar el respaldo en la nube (**OpenRouter** o **DashScope**), cambia en `.env`:
 ```dotenv
 IA_PROVEEDOR=openrouter
+
+Si el proveedor devuelve cuota agotada, un `429` o queda temporalmente indisponible, la aplicación activa automáticamente un modo demo transparente con respuestas preparadas para conservar el flujo de organización, facturas, resúmenes y asistente. La interfaz muestra `Modo demo IA` y recomienda validar los datos antes de aprobar acciones. Se controla con `IA_MODO_DEMO=true` (en producción está activado en `render.yaml`); para fallar de forma estricta usa `IA_MODO_DEMO=false`.
 OPENROUTER_API_KEY=tu_clave_aqui
 ```
 

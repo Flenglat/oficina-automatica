@@ -1065,6 +1065,7 @@ def estado():
         "proveedor": ia_info["proveedor"],
         "modelo_texto": ia_info["modelo_texto"],
         "modelo_vision": ia_info["modelo_vision"],
+        "modo_demo": ia.estado_demo() if hasattr(ia, "estado_demo") else {"habilitado": False, "activo": False, "motivo": ""},
         "limite_gasto_usd": float(getattr(cfg, "limite_gasto_usd", 1.0)),
         "max_llamadas": int(getattr(cfg, "max_llamadas", 100)),
         "rpm_max": int(getattr(cfg, "rpm_max", 0) or 0),

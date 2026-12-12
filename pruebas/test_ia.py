@@ -90,6 +90,31 @@ def test_dashscope_sin_api_key_falla() -> None:
         cliente.generar_texto("Hola")
 
 
+def test_cuota_del_proveedor_activa_modo_demo_y_conserva_json() -> None:
+    def proveedor_agotado(*_args):
+        raise ErrorServicioIA("Error HTTP 429: free-models-per-day quota agotada")
+
+    cfg = ConfiguracionIA(proveedor="openrouter", openrouter_api_key="clave", reintentos=0)
+    cliente = ClienteQwen(config=cfg, transport=proveedor_agotado)
+
+    resultado = cliente.extraer_json("Clasifica el siguiente archivo factura_123.pdf")
+
+    assert resultado["categoria"] == "factura"
+    assert cliente.estado_demo()["activo"] is True
+    assert "agotada" in cliente.estado_demo()["motivo"].lower()
+
+
+def test_modo_demo_se_puede_desactivar() -> None:
+    def proveedor_agotado(*_args):
+        raise ErrorServicioIA("Error HTTP 429: quota agotada")
+
+    cfg = ConfiguracionIA(proveedor="openrouter", openrouter_api_key="clave", modo_demo_habilitado=False, reintentos=0)
+    cliente = ClienteQwen(config=cfg, transport=proveedor_agotado)
+
+    with pytest.raises(ErrorServicioIA):
+        cliente.generar_texto("Hola")
+
+
 def test_cliente_gemini_texto_vision_y_costo_cero(tmp_path: Path) -> None:
     capturas: list[tuple[str, dict, dict]] = []
 

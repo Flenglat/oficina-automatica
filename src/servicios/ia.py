@@ -174,6 +174,7 @@ class ConfiguracionIA:
     reintentos: int = 2
     espera_reintento: float = 0.5
     proveedor_respaldo: str = ""
+    modo_demo_habilitado: bool = True
 
     @classmethod
     def desde_entorno(cls, env_path: Path | None = None) -> ConfiguracionIA:
@@ -219,6 +220,8 @@ class ConfiguracionIA:
             reintentos=max(0, int(os.getenv("IA_REINTENTOS", "2"))),
             espera_reintento=max(0.0, float(os.getenv("IA_ESPERA_REINTENTO", "0.5"))),
             proveedor_respaldo=os.getenv("IA_PROVEEDOR_RESPALDO", "").strip().lower(),
+            modo_demo_habilitado=os.getenv("IA_MODO_DEMO", "true").strip().lower()
+            not in ("0", "false", "no", "off"),
         )
 
 
@@ -248,6 +251,8 @@ class RegistroUsoIA:
             "tokens_entrada": 0,
             "tokens_salida": 0,
             "por_proveedor": {},
+            "modo_demo_activo": False,
+            "modo_demo_motivo": "",
         }
 
     def _verificar_ventana_sin_lock(self) -> None:
@@ -270,6 +275,8 @@ class RegistroUsoIA:
                     "tokens_entrada",
                     "tokens_salida",
                     "por_proveedor",
+                    "modo_demo_activo",
+                    "modo_demo_motivo",
                 ):
                     if k in cargado:
                         base[k] = cargado[k]
@@ -413,6 +420,18 @@ class RegistroUsoIA:
             self._verificar_ventana_sin_lock()
             return json.loads(json.dumps(self._datos))
 
+    def marcar_modo_demo(self, motivo: str) -> None:
+        with self._lock:
+            self._datos["modo_demo_activo"] = True
+            self._datos["modo_demo_motivo"] = str(motivo)[:240]
+            self._guardar_sin_lock()
+
+    def estado_modo_demo(self) -> tuple[bool, str]:
+        with self._lock:
+            return bool(self._datos.get("modo_demo_activo", False)), str(
+                self._datos.get("modo_demo_motivo", "") or ""
+            )
+
     @property
     def llamadas_realizadas(self) -> int:
         with self._lock:
@@ -487,6 +506,32 @@ def _es_error_transitorio(exc: Exception) -> bool:
     )
 
 
+def _es_fallo_recuperable_para_demo(exc: Exception) -> bool:
+    """Distingue indisponibilidad/cuota del proveedor de errores de configuración local."""
+    texto = str(exc).lower()
+    if "falta " in texto or "api_key" in texto or "proveedor de ia no soportado" in texto:
+        return False
+    return any(
+        marca in texto
+        for marca in (
+            "http 429",
+            "quota",
+            "cuota",
+            "rate limit",
+            "resource exhausted",
+            "free-models-per-day",
+            "no se pudo conectar",
+            "timeout",
+            "http 500",
+            "http 502",
+            "http 503",
+            "http 504",
+            "respuesta vacía",
+            "respuesta truncada",
+        )
+    )
+
+
 def _post_json_http(
     url: str,
     payload: dict[str, Any],
@@ -531,6 +576,8 @@ class ClienteQwen:
         self.privacidad = privacidad or ConfiguracionPrivacidad()
         self._uso = uso or RegistroUsoIA()
         self.observador = observador
+        self.modo_demo_activo = False
+        self.modo_demo_motivo = ""
 
     @property
     def llamadas_realizadas(self) -> int:
@@ -559,6 +606,16 @@ class ClienteQwen:
     def resumen_uso(self) -> dict[str, Any]:
         return self._uso.resumen()
 
+    def estado_demo(self) -> dict[str, Any]:
+        """Estado público del fallback para mostrarlo claramente en la interfaz."""
+        activo, motivo = self._uso.estado_modo_demo()
+        habilitado = bool(getattr(self.config, "modo_demo_habilitado", True))
+        return {
+            "habilitado": habilitado,
+            "activo": bool(habilitado and (self.modo_demo_activo or activo)),
+            "motivo": self.modo_demo_motivo or motivo,
+        }
+
     def generar_texto(self, prompt: str, sistema: str = "") -> str:
         """Genera una respuesta de texto usando el proveedor configurado."""
         return self._invocar(prompt=prompt, sistema=sistema, ruta_imagen=None)
@@ -583,6 +640,74 @@ class ClienteQwen:
 
     def _verificar_limites(self, es_vision: bool = False) -> None:
         self._uso.verificar_limites(self.config, es_vision=es_vision)
+
+    def _activar_modo_demo(self, motivo: Exception | str) -> None:
+        self.modo_demo_activo = True
+        self.modo_demo_motivo = str(motivo)[:240]
+        self._uso.marcar_modo_demo(self.modo_demo_motivo)
+        _LOGGER.warning(
+            "Modo demo IA activado; se usarán respuestas preparadas",
+            extra={"datos": {"motivo": self.modo_demo_motivo}},
+        )
+
+    @staticmethod
+    def _respuesta_demo(prompt: str, ruta_imagen: Path | None) -> str:
+        """Respuestas deterministas suficientes para mantener el flujo operativo sin proveedor."""
+        texto = (prompt or "").lower()
+        if "clasifica el siguiente archivo" in texto:
+            nombre = texto
+            if any(x in nombre for x in ("factura", "rfc", "subtotal", "iva", "total")):
+                categoria, confianza, razon = "factura", 0.82, "Patrón demo: documento con datos fiscales o importes."
+            elif "ticket" in nombre or ruta_imagen is not None:
+                categoria, confianza, razon = "ticket", 0.72, "Patrón demo: comprobante breve o imagen."
+            elif any(x in nombre for x in ("apuntes", "documento", "manual", "resumen")):
+                categoria, confianza, razon = "documento", 0.78, "Patrón demo: texto documental."
+            else:
+                categoria, confianza, razon = "revisar", 0.35, "El modo demo no pudo determinar la categoría con seguridad."
+            return json.dumps({"categoria": categoria, "confianza": confianza, "razon": razon}, ensure_ascii=False)
+
+        if "extrae los datos contables" in texto or "extraer los datos contables" in texto:
+            return json.dumps(
+                {
+                    "fecha": "2026-01-01",
+                    "proveedor": "Proveedor detectado (modo demo)",
+                    "subtotal": 100.0,
+                    "impuestos": 16.0,
+                    "total": 116.0,
+                },
+                ensure_ascii=False,
+            )
+
+        if "genera material de estudio" in texto:
+            return json.dumps(
+                {
+                    "titulo": "Resumen generado en modo demo",
+                    "resumen": [
+                        f"Idea clave {i}: contenido procesado con una respuesta preparada." for i in range(1, 11)
+                    ],
+                    "preguntas": [
+                        {"pregunta": f"¿Cuál es la idea clave {i}?", "respuesta": "Consulta el contenido original para validarla."}
+                        for i in range(1, 6)
+                    ],
+                },
+                ensure_ascii=False,
+            )
+
+        if "asistente de oficina automática" in texto:
+            return json.dumps(
+                {
+                    "respuesta": "Estoy trabajando en modo demo porque el proveedor de IA no está disponible. Puedo consultar el estado local y dejar acciones para revisión, pero valida cualquier dato antes de aprobarlo.",
+                    "razonamiento": "Respuesta preparada de continuidad operativa; no se realizó una inferencia externa.",
+                    "acciones_propuestas": [],
+                    "resultado_enfocado": {"vista": "panel", "indice": None, "nombre": None},
+                },
+                ensure_ascii=False,
+            )
+
+        return json.dumps(
+            {"respuesta": "La IA está temporalmente en modo demo. El flujo local sigue disponible; revisa y confirma manualmente los resultados."},
+            ensure_ascii=False,
+        )
 
     def _modelo_para_proveedor(self, proveedor: str, es_vision: bool) -> str:
         if proveedor == "ollama":
@@ -678,6 +803,12 @@ class ClienteQwen:
                 f"El prompt ({len(prompt)} chars) excede el límite configurado de "
                 f"{self.config.max_chars_prompt} caracteres."
             )
+
+        demo_activo, demo_motivo = self._uso.estado_modo_demo()
+        if getattr(self.config, "modo_demo_habilitado", True) and demo_activo:
+            self.modo_demo_activo = True
+            self.modo_demo_motivo = demo_motivo
+            return self._respuesta_demo(prompt, ruta_imagen)
 
         proveedor = self._proveedor_efectivo(self.config.proveedor)
         modelo = self._modelo_para_proveedor(proveedor, ruta_imagen is not None)
@@ -791,6 +922,9 @@ class ClienteQwen:
                     f"Fallo en proveedor IA ({prov_actual}): {enmascarar_secretos(str(exc))}",
                     extra={"datos": {"proveedor": prov_actual, "modelo": modelo}},
                 )
+                if getattr(self.config, "modo_demo_habilitado", True) and _es_fallo_recuperable_para_demo(exc):
+                    self._activar_modo_demo(exc)
+                    return self._respuesta_demo(prompt, ruta_imagen)
                 raise
 
         raise ErrorServicioIA(str(ultimo_error or "Fallo inesperado en proveedor IA."))

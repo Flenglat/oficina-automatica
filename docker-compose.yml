@@ -10,8 +10,8 @@ services:
       OFICINA_MODO_DESPLIEGUE: docker
       IA_PROVEEDOR: ${IA_PROVEEDOR:-openrouter}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      OPENROUTER_MODELO: ${OPENROUTER_MODELO:-qwen/qwen3-8b:free}
-      OPENROUTER_MODELO_VISION: ${OPENROUTER_MODELO_VISION:-qwen/qwen2.5-vl-7b-instruct:free}
+      OPENROUTER_MODELO: ${OPENROUTER_MODELO:-openrouter/free}
+      OPENROUTER_MODELO_VISION: ${OPENROUTER_MODELO_VISION:-openrouter/free}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       OLLAMA_MODELO: ${OLLAMA_MODELO:-qwen2.5:7b}
       OLLAMA_MODELO_VISION: ${OLLAMA_MODELO_VISION:-qwen2.5vl:7b}

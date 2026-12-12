@@ -141,8 +141,8 @@ class ConfiguracionIA:
     dashscope_modelo_vision: str = "qwen-vl-plus"
     openrouter_api_key: str = ""
     openrouter_url: str = "https://openrouter.ai/api/v1/chat/completions"
-    openrouter_modelo: str = "qwen/qwen3-8b:free"
-    openrouter_modelo_vision: str = "qwen/qwen2.5-vl-7b-instruct:free"
+    openrouter_modelo: str = "openrouter/free"
+    openrouter_modelo_vision: str = "openrouter/free"
     limite_gasto_usd: float = 1.00
     max_llamadas: int = 100
     timeout_segundos: int = 90
@@ -177,9 +177,9 @@ class ConfiguracionIA:
             openrouter_url=os.getenv(
                 "OPENROUTER_URL", "https://openrouter.ai/api/v1/chat/completions"
             ).strip(),
-            openrouter_modelo=os.getenv("OPENROUTER_MODELO", "qwen/qwen3-8b:free").strip(),
+            openrouter_modelo=os.getenv("OPENROUTER_MODELO", "openrouter/free").strip(),
             openrouter_modelo_vision=os.getenv(
-                "OPENROUTER_MODELO_VISION", "qwen/qwen2.5-vl-7b-instruct:free"
+                "OPENROUTER_MODELO_VISION", "openrouter/free"
             ).strip(),
             limite_gasto_usd=float(os.getenv("IA_LIMITE_GASTO_USD", "1.00")),
             max_llamadas=int(os.getenv("IA_MAX_LLAMADAS", "100")),

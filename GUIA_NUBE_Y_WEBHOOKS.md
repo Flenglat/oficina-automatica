@@ -22,8 +22,8 @@ Configura estas variables en tu `.env` local o en los *Secrets / Environment Var
 IA_PROVEEDOR=openrouter
 OPENROUTER_API_KEY=sk-or-v1-tu-clave-aqui
 OPENROUTER_URL=https://openrouter.ai/api/v1/chat/completions
-OPENROUTER_MODELO=qwen/qwen3-8b:free
-OPENROUTER_MODELO_VISION=qwen/qwen2.5-vl-7b-instruct:free
+OPENROUTER_MODELO=openrouter/free
+OPENROUTER_MODELO_VISION=openrouter/free
 ```
 
 - `qwen/qwen3-8b:free`: se utiliza para clasificación por texto, extracción de facturas con PDF legible y generación de resúmenes.

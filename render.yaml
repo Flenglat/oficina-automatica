@@ -20,9 +20,9 @@ services:
       - key: OPENROUTER_API_KEY
         sync: false
       - key: OPENROUTER_MODELO
-        value: qwen/qwen3-8b:free
+        value: openrouter/free
       - key: OPENROUTER_MODELO_VISION
-        value: qwen/qwen2.5-vl-7b-instruct:free
+        value: openrouter/free
       - key: IA_LIMITE_GASTO_USD
         value: "1.00"
       - key: IA_MAX_LLAMADAS

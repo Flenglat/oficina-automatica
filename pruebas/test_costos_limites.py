@@ -192,3 +192,48 @@ def test_reintento_en_respuesta_vacia_openrouter() -> None:
     cliente = ClienteQwen(config=cfg, transport=transport_vacio_luego_ok)
     assert cliente.generar_texto("Prueba") == "respuesta recuperada"
     assert intentos == 2
+
+
+def test_openrouter_gratuito_desactiva_razonamiento() -> None:
+    payloads: list[dict] = []
+
+    def transport(url: str, payload: dict, headers: dict, timeout: int) -> dict:
+        payloads.append(payload)
+        return {"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]}
+
+    cfg = ConfiguracionIA(
+        proveedor="openrouter",
+        openrouter_api_key="sk-or-v1-test123456",
+        openrouter_modelo="openrouter/free",
+        limite_gasto_usd=0.0,
+    )
+    cliente = ClienteQwen(config=cfg, transport=transport)
+    assert cliente.generar_texto("Prueba") == "ok"
+    assert payloads[0]["reasoning"] == {"enabled": False}
+
+
+def test_openrouter_reintenta_respuesta_truncada() -> None:
+    intentos = 0
+
+    def transport(url: str, payload: dict, headers: dict, timeout: int) -> dict:
+        nonlocal intentos
+        intentos += 1
+        if intentos == 1:
+            return {
+                "choices": [
+                    {"message": {"content": '{"subtotal":'}, "finish_reason": "length"}
+                ]
+            }
+        return {"choices": [{"message": {"content": "recuperado"}, "finish_reason": "stop"}]}
+
+    cfg = ConfiguracionIA(
+        proveedor="openrouter",
+        openrouter_api_key="sk-or-v1-test123456",
+        openrouter_modelo="openrouter/free",
+        limite_gasto_usd=0.0,
+        reintentos=2,
+        espera_reintento=0.0,
+    )
+    cliente = ClienteQwen(config=cfg, transport=transport)
+    assert cliente.generar_texto("Prueba") == "recuperado"
+    assert intentos == 2

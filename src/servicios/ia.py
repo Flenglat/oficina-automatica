@@ -444,6 +444,7 @@ def _es_error_transitorio(exc: Exception) -> bool:
     return (
         "No se pudo conectar" in texto
         or "Respuesta vacía desde" in texto
+        or "Respuesta truncada desde" in texto
         or isinstance(exc, TimeoutError)
     )
 
@@ -859,13 +860,18 @@ class ClienteQwen:
         mensajes.append({"role": "user", "content": contenido_usuario})
 
         payload: dict[str, Any] = {"model": modelo, "messages": mensajes}
+        gratuito = es_modelo_gratuito("openrouter", modelo)
         if self.config.max_tokens_salida > 0:
-            # Modelos gratuitos/router suelen usar modelos de razonamiento que consumen tokens antes de `content`.
+            # Los modelos gratuitos suelen razonar antes de responder y agotan max_tokens sin JSON.
             payload["max_tokens"] = (
                 max(self.config.max_tokens_salida, 3200)
-                if es_modelo_gratuito("openrouter", modelo)
+                if gratuito
                 else self.config.max_tokens_salida
             )
+        if gratuito:
+            # Desactiva el razonamiento interno: los modelos gratuitos lo gastan en `reasoning` y
+            # truncan el `content` (finish_reason=length), rompiendo la extracción JSON.
+            payload["reasoning"] = {"enabled": False}
         if self.privacidad.openrouter_zero_retention:
             payload["provider"] = {"data_collection": "deny"}
 
@@ -884,7 +890,12 @@ class ClienteQwen:
         elecciones = respuesta.get("choices", [])
         if not elecciones:
             raise ErrorServicioIA("Respuesta sin 'choices' desde OpenRouter.")
-        contenido = str(elecciones[0].get("message", {}).get("content") or "").strip()
+        eleccion = elecciones[0]
+        if str(eleccion.get("finish_reason") or "").lower() == "length":
+            raise ErrorServicioIA(
+                f"Respuesta truncada desde OpenRouter ({modelo}): se agotó max_tokens."
+            )
+        contenido = str(eleccion.get("message", {}).get("content") or "").strip()
         if not contenido:
             raise ErrorServicioIA(f"Respuesta vacía desde OpenRouter ({modelo}).")
         costo, tin, tout = estimar_costo_modelo("openrouter", modelo, respuesta.get("usage"))

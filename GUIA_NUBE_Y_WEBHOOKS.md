@@ -26,8 +26,8 @@ OPENROUTER_MODELO=openrouter/free
 OPENROUTER_MODELO_VISION=openrouter/free
 ```
 
-- `qwen/qwen3-8b:free`: se utiliza para clasificación por texto, extracción de facturas con PDF legible y generación de resúmenes.
-- `qwen/qwen2.5-vl-7b-instruct:free`: se utiliza automáticamente cuando el comprobante es una imagen o un PDF escaneado sin texto seleccionable.
+- `openrouter/free`: enrutador gratuito que se usa para clasificación por texto, extracción de facturas con PDF legible, visión cuando el comprobante es imagen/PDF escaneado y generación de resúmenes. La app desactiva el razonamiento interno de estos modelos para que no agoten `max_tokens` y trunquen el JSON.
+- El plan gratuito de OpenRouter permite ~50 solicitudes diarias por cuenta; si se agota responde HTTP 429. Agregar USD 10 de crédito sube el límite a 1000 solicitudes gratuitas diarias.
 
 ---
 
@@ -147,8 +147,8 @@ El `Dockerfile` del repositorio está listo para Hugging Face Spaces (usuario no
 4. Ve a **Settings → Variables and secrets** en tu Space:
    - En **Variables** puedes confirmar o ajustar:
      - `IA_PROVEEDOR` = `openrouter`
-     - `OPENROUTER_MODELO` = `qwen/qwen3-8b:free`
-     - `OPENROUTER_MODELO_VISION` = `qwen/qwen2.5-vl-7b-instruct:free`
+     - `OPENROUTER_MODELO` = `openrouter/free`
+     - `OPENROUTER_MODELO_VISION` = `openrouter/free`
      - `WEBHOOK_INCLUIR_ARCHIVO` = `true`
      - `WEBHOOK_MAX_MB` = `5`
    - En **Secrets** agrega tus credenciales:

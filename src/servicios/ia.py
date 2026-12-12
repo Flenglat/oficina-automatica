@@ -65,11 +65,29 @@ def es_modelo_gratuito(proveedor: str, modelo: str) -> bool:
     """Indica si el par proveedor/modelo opera sin costo por token ($0.00 USD)."""
     prov = (proveedor or "").strip().lower()
     mod = (modelo or "").strip().lower()
-    if prov == "ollama":
+    if prov in ("ollama", "gemini"):
+        # Gemini (Google AI Studio) tiene nivel gratuito; no se cobra por token.
         return True
     if prov == "openrouter" and (mod == "openrouter/free" or mod.endswith((":free", "/free"))):
         return True
     return mod.endswith(":free")
+
+
+def resolver_proveedor_efectivo(
+    config: "ConfiguracionIA", proveedor: str | None = None
+) -> str:
+    """Resuelve `auto`: usa Gemini si hay clave, luego OpenRouter, DashScope u Ollama."""
+    prov = (proveedor if proveedor is not None else getattr(config, "proveedor", "")) or ""
+    prov = prov.strip().lower()
+    if prov != "auto":
+        return prov
+    if getattr(config, "gemini_api_key", ""):
+        return "gemini"
+    if getattr(config, "openrouter_api_key", ""):
+        return "openrouter"
+    if getattr(config, "dashscope_api_key", ""):
+        return "dashscope"
+    return "ollama"
 
 
 def estimar_costo_modelo(
@@ -143,6 +161,10 @@ class ConfiguracionIA:
     openrouter_url: str = "https://openrouter.ai/api/v1/chat/completions"
     openrouter_modelo: str = "openrouter/free"
     openrouter_modelo_vision: str = "openrouter/free"
+    gemini_api_key: str = ""
+    gemini_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    gemini_modelo: str = "gemini-2.5-flash"
+    gemini_modelo_vision: str = "gemini-2.5-flash"
     limite_gasto_usd: float = 1.00
     max_llamadas: int = 100
     timeout_segundos: int = 90
@@ -181,6 +203,13 @@ class ConfiguracionIA:
             openrouter_modelo_vision=os.getenv(
                 "OPENROUTER_MODELO_VISION", "openrouter/free"
             ).strip(),
+            gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
+            gemini_url=os.getenv(
+                "GEMINI_URL",
+                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+            ).strip(),
+            gemini_modelo=os.getenv("GEMINI_MODELO", "gemini-2.5-flash").strip(),
+            gemini_modelo_vision=os.getenv("GEMINI_MODELO_VISION", "gemini-2.5-flash").strip(),
             limite_gasto_usd=float(os.getenv("IA_LIMITE_GASTO_USD", "1.00")),
             max_llamadas=int(os.getenv("IA_MAX_LLAMADAS", "100")),
             timeout_segundos=int(os.getenv("IA_TIMEOUT_SEGUNDOS", "90")),
@@ -274,6 +303,10 @@ class RegistroUsoIA:
                     config, "openrouter_modelo_vision" if es_vision else "openrouter_modelo", ""
                 )
             )
+        if prov == "gemini":
+            return str(
+                getattr(config, "gemini_modelo_vision" if es_vision else "gemini_modelo", "")
+            )
         return ""
 
     def presupuesto_permite(
@@ -290,7 +323,9 @@ class RegistroUsoIA:
             if gasto < limite:
                 return True
             if limite <= 0.0 and gasto <= 0.0:
-                prov = (proveedor or getattr(config, "proveedor", "")).strip().lower()
+                prov = resolver_proveedor_efectivo(
+                    config, proveedor or getattr(config, "proveedor", "")
+                )
                 modelo = self._modelo_config(config, prov, es_vision=es_vision)
                 return es_modelo_gratuito(prov, modelo)
             return False
@@ -306,7 +341,7 @@ class RegistroUsoIA:
                 )
             gasto = float(self._datos["gasto_estimado_usd"])
             limite = float(getattr(config, "limite_gasto_usd", 0.0))
-            prov = str(getattr(config, "proveedor", "")).strip().lower()
+            prov = resolver_proveedor_efectivo(config)
             modelo = self._modelo_config(config, prov, es_vision=es_vision)
             permite_gratis_en_cero = (
                 limite <= 0.0 and gasto <= 0.0 and es_modelo_gratuito(prov, modelo)
@@ -556,7 +591,14 @@ class ClienteQwen:
             return self.config.dashscope_modelo_vision if es_vision else self.config.dashscope_modelo
         if proveedor == "openrouter":
             return self.config.openrouter_modelo_vision if es_vision else self.config.openrouter_modelo
+        if proveedor == "gemini":
+            return self.config.gemini_modelo_vision if es_vision else self.config.gemini_modelo
         return "desconocido"
+
+    def _proveedor_efectivo(
+        self, proveedor: str, config: ConfiguracionIA | None = None
+    ) -> str:
+        return resolver_proveedor_efectivo(config or self.config, proveedor)
 
     def _preparar_prompt_privacidad(
         self,
@@ -564,7 +606,7 @@ class ClienteQwen:
         prompt: str,
         sistema: str,
     ) -> tuple[str, str, dict[str, int]]:
-        es_nube = proveedor in ("dashscope", "openrouter")
+        es_nube = proveedor in ("dashscope", "openrouter", "gemini")
         debe_redactar = (
             self.privacidad.redactar_pii_nube if es_nube else self.privacidad.redactar_pii_local
         )
@@ -606,8 +648,14 @@ class ClienteQwen:
                         prompt=prompt, sistema=sistema, ruta_imagen=ruta_imagen
                     )
                     return texto, costo, tin, tout, modelo
+                if proveedor == "gemini":
+                    texto, costo, tin, tout = self._llamar_gemini(
+                        prompt=prompt, sistema=sistema, ruta_imagen=ruta_imagen
+                    )
+                    return texto, costo, tin, tout, modelo
                 raise ErrorServicioIA(
-                    f"Proveedor de IA no soportado: {proveedor!r}. Usa 'ollama', 'dashscope' u 'openrouter'."
+                    f"Proveedor de IA no soportado: {proveedor!r}. "
+                    "Usa 'auto', 'ollama', 'dashscope', 'openrouter' o 'gemini'."
                 )
             except ErrorServicioIA as exc:
                 ultimo_error = exc
@@ -631,7 +679,7 @@ class ClienteQwen:
                 f"{self.config.max_chars_prompt} caracteres."
             )
 
-        proveedor = self.config.proveedor
+        proveedor = self._proveedor_efectivo(self.config.proveedor)
         modelo = self._modelo_para_proveedor(proveedor, ruta_imagen is not None)
 
         try:
@@ -662,7 +710,7 @@ class ClienteQwen:
         )
 
         proveedores_a_intentar = [proveedor]
-        respaldo = (self.config.proveedor_respaldo or "").strip().lower()
+        respaldo = self._proveedor_efectivo((self.config.proveedor_respaldo or "").strip().lower())
         if respaldo and respaldo != proveedor:
             try:
                 validar_proveedor_privacidad(respaldo, self.privacidad)
@@ -907,6 +955,61 @@ class ClienteQwen:
         if not contenido:
             raise ErrorServicioIA(f"Respuesta vacía desde OpenRouter ({modelo}).")
         costo, tin, tout = estimar_costo_modelo("openrouter", modelo, respuesta.get("usage"))
+        return contenido, costo, tin, tout
+
+    def _llamar_gemini(
+        self,
+        prompt: str,
+        sistema: str,
+        ruta_imagen: Path | None,
+    ) -> tuple[str, float, int, int]:
+        if not self.config.gemini_api_key:
+            raise ErrorServicioIA(
+                "Falta GEMINI_API_KEY en el entorno o archivo .env para usar Gemini."
+            )
+
+        modelo = self.config.gemini_modelo_vision if ruta_imagen else self.config.gemini_modelo
+        mensajes: list[dict[str, Any]] = []
+        if sistema:
+            mensajes.append({"role": "system", "content": sistema})
+
+        if ruta_imagen is not None:
+            b64, mime = _codificar_imagen_base64(ruta_imagen)
+            contenido_usuario: Any = [
+                {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}},
+                {"type": "text", "text": prompt},
+            ]
+        else:
+            contenido_usuario = prompt
+        mensajes.append({"role": "user", "content": contenido_usuario})
+
+        payload: dict[str, Any] = {"model": modelo, "messages": mensajes}
+        if self.config.max_tokens_salida > 0:
+            payload["max_tokens"] = self.config.max_tokens_salida
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.config.gemini_api_key}",
+        }
+        respuesta = self._transport(
+            self.config.gemini_url,
+            payload,
+            headers,
+            self.config.timeout_segundos,
+        )
+
+        elecciones = respuesta.get("choices", [])
+        if not elecciones:
+            raise ErrorServicioIA("Respuesta sin 'choices' desde Gemini.")
+        eleccion = elecciones[0]
+        if str(eleccion.get("finish_reason") or "").lower() == "length":
+            raise ErrorServicioIA(
+                f"Respuesta truncada desde Gemini ({modelo}): se agotó max_tokens."
+            )
+        contenido = str(eleccion.get("message", {}).get("content") or "").strip()
+        if not contenido:
+            raise ErrorServicioIA(f"Respuesta vacía desde Gemini ({modelo}).")
+
+        costo, tin, tout = estimar_costo_modelo("gemini", modelo, respuesta.get("usage"))
         return contenido, costo, tin, tout
 
 

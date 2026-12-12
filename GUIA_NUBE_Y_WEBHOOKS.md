@@ -1,12 +1,30 @@
-# Guía de Despliegue en la Nube, OpenRouter Gratis y Webhooks
+# Guía de Despliegue en la Nube, IA Gratis y Webhooks
 
-Esta guía explica paso a paso cómo ejecutar **Oficina Automática** en la nube sin costo usando **OpenRouter** (`:free`), cómo conectar **webhooks** hacia Make, n8n o Pipedream, y cómo desplegar el contenedor Docker en **Hugging Face Spaces** o **Render**.
+Esta guía explica paso a paso cómo ejecutar **Oficina Automática** en la nube sin costo usando **Gemini (Google AI Studio)** u **OpenRouter**, cómo conectar **webhooks** hacia Make, n8n o Pipedream, y cómo desplegar el contenedor Docker en **Hugging Face Spaces** o **Render**.
 
 ---
 
-## 1. Configurar OpenRouter gratis
+## 1. Configurar la IA gratuita
 
-OpenRouter ofrece acceso gratuito a modelos Qwen con el sufijo `:free` sin necesidad de ejecutar Ollama en tu computadora ni montar GPU propia.
+Con `IA_PROVEEDOR=auto` la app elige sola: si existe `GEMINI_API_KEY` usa Gemini; si no, OpenRouter; y si no hay claves, Ollama local.
+
+### Opción recomendada: Gemini (Google AI Studio)
+1. Entra a [aistudio.google.com/apikey](https://aistudio.google.com/apikey) con tu cuenta de Google.
+2. Crea una **API key** gratuita y cópiala.
+3. Configura:
+
+```dotenv
+IA_PROVEEDOR=auto
+GEMINI_API_KEY=tu-clave-de-google-ai-studio
+GEMINI_MODELO=gemini-2.5-flash
+GEMINI_MODELO_VISION=gemini-2.5-flash
+```
+
+El nivel gratuito de Gemini incluye visión (para tickets en foto o PDF escaneado) y cuotas diarias mucho mayores que OpenRouter; los límites exactos aparecen en tu consola de Google AI Studio.
+
+### Alternativa: OpenRouter gratis
+
+OpenRouter ofrece acceso a modelos con el sufijo `:free` sin necesidad de ejecutar Ollama en tu computadora ni montar GPU propia.
 
 ### Paso 1: Obtener tu API key
 1. Crea una cuenta o inicia sesión en [openrouter.ai](https://openrouter.ai/).

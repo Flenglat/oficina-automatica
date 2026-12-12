@@ -88,3 +88,48 @@ def test_dashscope_sin_api_key_falla() -> None:
     cliente = ClienteQwen(config=cfg, transport=lambda *_: {})
     with pytest.raises(ErrorServicioIA):
         cliente.generar_texto("Hola")
+
+
+def test_cliente_gemini_texto_vision_y_costo_cero(tmp_path: Path) -> None:
+    capturas: list[tuple[str, dict, dict]] = []
+
+    def fake_transport(url: str, payload: dict, headers: dict, timeout: int) -> dict:
+        capturas.append((url, payload, headers))
+        return {
+            "choices": [{"message": {"content": '{"ok": true}'}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 100, "completion_tokens": 20},
+        }
+
+    cfg = ConfiguracionIA(
+        proveedor="gemini",
+        gemini_api_key="clave-gemini",
+        limite_gasto_usd=0.0,
+    )
+    cliente = ClienteQwen(config=cfg, transport=fake_transport)
+
+    assert cliente.extraer_json("Clasifica esto") == {"ok": True}
+    assert capturas[0][0].startswith("https://generativelanguage.googleapis.com/")
+    assert capturas[0][1]["model"] == "gemini-2.5-flash"
+    assert capturas[0][2]["Authorization"] == "Bearer clave-gemini"
+    assert cliente.gasto_estimado_usd == 0.0
+
+    img = tmp_path / "ticket.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\nfakepng")
+    cliente.analizar_imagen(img, "Lee este ticket")
+    assert capturas[1][1]["model"] == "gemini-2.5-flash"
+    assert cliente.gasto_estimado_usd == 0.0
+
+
+def test_proveedor_auto_prefiere_gemini() -> None:
+    from src.servicios.ia import resolver_proveedor_efectivo
+
+    cfg = ConfiguracionIA(
+        proveedor="auto",
+        gemini_api_key="clave-gemini",
+        openrouter_api_key="clave-or",
+    )
+    assert resolver_proveedor_efectivo(cfg) == "gemini"
+    assert resolver_proveedor_efectivo(cfg, "openrouter") == "openrouter"
+
+    sin_gemini = ConfiguracionIA(proveedor="auto", openrouter_api_key="clave-or")
+    assert resolver_proveedor_efectivo(sin_gemini) == "openrouter"

@@ -148,6 +148,9 @@ def info_ia_segura(ia: Any) -> dict[str, str]:
     elif prov == "dashscope":
         mt = getattr(cfg, "dashscope_modelo", "")
         mv = getattr(cfg, "dashscope_modelo_vision", "")
+    elif prov == "gemini":
+        mt = getattr(cfg, "gemini_modelo", "")
+        mv = getattr(cfg, "gemini_modelo_vision", "")
     else:
         mt = getattr(cfg, "ollama_modelo", "")
         mv = getattr(cfg, "ollama_modelo_vision", "")

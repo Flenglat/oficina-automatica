@@ -125,7 +125,7 @@ class ConfiguracionPrivacidad:
     """Política operativa de privacidad para proveedores de IA, webhooks y logs."""
 
     solo_local: bool = False
-    proveedores_permitidos: tuple[str, ...] = ("ollama", "openrouter", "dashscope")
+    proveedores_permitidos: tuple[str, ...] = ("ollama", "openrouter", "dashscope", "gemini")
     redactar_pii_nube: bool = True
     redactar_pii_local: bool = False
     openrouter_zero_retention: bool = True
@@ -143,7 +143,9 @@ class ConfiguracionPrivacidad:
         elif env_path is None:
             load_dotenv(override=False)
 
-        raw_prov = os.getenv("PRIVACIDAD_PROVEEDORES_PERMITIDOS", "ollama,openrouter,dashscope")
+        raw_prov = os.getenv(
+            "PRIVACIDAD_PROVEEDORES_PERMITIDOS", "ollama,openrouter,dashscope,gemini"
+        )
         proveedores = tuple(
             p.strip().lower() for p in raw_prov.split(",") if p.strip()
         ) or ("ollama",)

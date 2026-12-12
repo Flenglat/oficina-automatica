@@ -16,7 +16,13 @@ services:
       - key: OFICINA_MODO_DESPLIEGUE
         value: render
       - key: IA_PROVEEDOR
-        value: openrouter
+        value: auto
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODELO
+        value: gemini-2.5-flash
+      - key: GEMINI_MODELO_VISION
+        value: gemini-2.5-flash
       - key: OPENROUTER_API_KEY
         sync: false
       - key: OPENROUTER_MODELO

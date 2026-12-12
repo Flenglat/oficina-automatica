@@ -237,3 +237,13 @@ def test_openrouter_reintenta_respuesta_truncada() -> None:
     cliente = ClienteQwen(config=cfg, transport=transport)
     assert cliente.generar_texto("Prueba") == "recuperado"
     assert intentos == 2
+
+
+def test_limite_diario_gratuito_no_se_reintenta() -> None:
+    from src.servicios.ia import _es_error_transitorio
+
+    error = ErrorServicioIA(
+        'Error HTTP 429 desde openrouter: {"error":{"message":"Rate limit exceeded: '
+        'free-models-per-day."}}'
+    )
+    assert _es_error_transitorio(error) is False

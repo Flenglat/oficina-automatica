@@ -439,6 +439,9 @@ def _codificar_imagen_base64(ruta_imagen: Path) -> tuple[str, str]:
 
 def _es_error_transitorio(exc: Exception) -> bool:
     texto = str(exc)
+    if "free-models-per-day" in texto:
+        # El cupo diario gratuito no se recupera reintentando: falla rápido y claro.
+        return False
     if any(code in texto for code in ("HTTP 429", "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 504")):
         return True
     return (
@@ -462,6 +465,11 @@ def _post_json_http(
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detalle = enmascarar_secretos(exc.read().decode("utf-8", errors="replace"))
+        if exc.code == 429 and "free-models-per-day" in detalle:
+            detalle += (
+                " | Se agotó el cupo diario gratuito de OpenRouter (~50 solicitudes). "
+                "Se restablece a las 00:00 UTC; o agrega crédito para subir el límite."
+            )
         raise ErrorServicioIA(f"Error HTTP {exc.code} desde {url}: {detalle}") from exc
     except urllib.error.URLError as exc:
         raise ErrorServicioIA(f"No se pudo conectar con {url}: {enmascarar_secretos(str(exc.reason))}") from exc

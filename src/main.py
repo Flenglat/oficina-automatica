@@ -20,6 +20,7 @@ from src.pipeline import (
     procesar_entrada,
 )
 from src.servicios.ia import ClienteIA, crear_cliente_ia
+from src.servicios.webhooks import crear_cliente_webhooks
 
 
 def _imprimir_resultado(res: dict[str, Any]) -> None:
@@ -27,6 +28,10 @@ def _imprimir_resultado(res: dict[str, Any]) -> None:
         res["estado"], "[INFO]"
     )
     print(f"  {icono} {res['archivo']} ({res['categoria']}) -> {res['mensaje']}")
+    enr = res.get("enrutamiento")
+    datos = getattr(enr, "datos", None)
+    if isinstance(datos, dict) and datos.get("webhook_enviado"):
+        print(f"    Webhook: enviado a {datos.get('webhook_url', '')} (HTTP {datos.get('webhook_status', 0)})")
 
 
 def _imprimir_resumen_lote(resultados: list[dict[str, Any]], ia: ClienteIA) -> None:
@@ -53,10 +58,12 @@ class _ManejadorEntrada(FileSystemEventHandler):
         self,
         config: ConfiguracionOficina,
         ia: ClienteIA,
+        webhooks=None,
         espera_estabilizacion: float = 0.5,
     ) -> None:
         self.config = config
         self.ia = ia
+        self.webhooks = webhooks
         self._espera_estabilizacion = max(0.0, float(espera_estabilizacion))
         self._lock = threading.Lock()
 
@@ -71,7 +78,7 @@ class _ManejadorEntrada(FileSystemEventHandler):
                 return
             print(f"\nNuevo archivo detectado: {ruta.name}")
             try:
-                resultado = procesar_archivo(ruta, config=self.config, ia=self.ia)
+                resultado = procesar_archivo(ruta, config=self.config, ia=self.ia, webhooks=self.webhooks)
                 _imprimir_resultado(resultado)
             except Exception as exc:
                 print(f"  [ERROR] {ruta.name} (revisar) -> Error inesperado en vigilancia: {exc}")
@@ -85,13 +92,13 @@ class _ManejadorEntrada(FileSystemEventHandler):
             self._procesar_ruta(event.dest_path)
 
 
-def vigilar_entrada(config: ConfiguracionOficina, ia: ClienteIA) -> None:
+def vigilar_entrada(config: ConfiguracionOficina, ia: ClienteIA, webhooks=None) -> None:
     """Procesa archivos existentes y mantiene vigilancia en vivo sobre `entrada/`."""
     config.asegurar_directorios()
     print("Procesando archivos iniciales en entrada/...")
-    _imprimir_resumen_lote(procesar_entrada(config=config, ia=ia), ia=ia)
+    _imprimir_resumen_lote(procesar_entrada(config=config, ia=ia, webhooks=webhooks), ia=ia)
 
-    manejador = _ManejadorEntrada(config=config, ia=ia)
+    manejador = _ManejadorEntrada(config=config, ia=ia, webhooks=webhooks)
     observador = Observer()
     observador.schedule(manejador, str(config.dir_entrada), recursive=False)
     observador.start()
@@ -137,17 +144,20 @@ def main(argv: list[str] | None = None) -> int:
     config = ConfiguracionOficina(raiz=raiz)
     config.asegurar_directorios()
     ia = crear_cliente_ia(env_path=raiz / ".env")
+    webhooks = crear_cliente_webhooks(env_path=raiz / ".env", config_json_path=config.ruta_config_webhooks)
 
     print(
         f"Oficina Automática | Proveedor IA: {ia.config.proveedor} | "
         f"Límite: ${ia.config.limite_gasto_usd:.2f} USD / {ia.config.max_llamadas} llamadas"
     )
+    resumen_webhooks = webhooks.config.resumen_seguro()
+    print("Webhooks: " + ("activo" if resumen_webhooks["activo"] else "desactivado"))
 
     if args.watch:
-        vigilar_entrada(config=config, ia=ia)
+        vigilar_entrada(config=config, ia=ia, webhooks=webhooks)
         return 0
 
-    resultados = procesar_entrada(config=config, ia=ia)
+    resultados = procesar_entrada(config=config, ia=ia, webhooks=webhooks)
     _imprimir_resumen_lote(resultados, ia=ia)
     return 1 if any(r.get("estado") == "error" for r in resultados) else 0
 

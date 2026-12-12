@@ -8,6 +8,16 @@ from typing import Any, Literal
 
 EstadoResultado = Literal["ok", "revisar", "error"]
 CategoriaOrganizacion = Literal["facturas", "tickets", "documentos", "revisar"]
+TipoComprobante = Literal["factura", "ticket", "revisar"]
+
+
+@dataclass
+class DecisionComprobante:
+    tipo: TipoComprobante
+    confianza: float
+    razon: str = ""
+    senales: list[str] = field(default_factory=list)
+    origen_decision: str = "reglas"
 
 
 @dataclass
@@ -33,6 +43,7 @@ class Factura:
     impuestos: float
     total: float
     archivo_origen: str = ""
+    categoria: str = "facturas"
 
 
 @dataclass

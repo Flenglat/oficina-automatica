@@ -76,6 +76,8 @@ def test_regla_oro_3_solo_ia_py_usa_http_para_ia() -> None:
             continue
         imports = _obtener_imports(archivo)
         for mod in imports:
+            if archivo == RAIZ_SRC / "servicios" / "webhooks.py" and mod in ("urllib", "urllib.request", "urllib.error", "urllib.parse"):
+                continue
             for prohibido in prohibidos:
                 assert mod != prohibido and not mod.startswith(f"{prohibido}."), (
                     f"{archivo} importa {mod} fuera de ia.py"
@@ -87,6 +89,7 @@ def test_regla_oro_4_modulos_exponen_unica_funcion_de_entrada() -> None:
         "organizador": "organizar_archivo",
         "facturas": "procesar_factura",
         "resumenes": "generar_resumen",
+        "enrutador": "enrutar_comprobante",
     }
     for subpaquete, nombre_funcion in esperados.items():
         modulo = importlib.import_module(f"src.modulos.{subpaquete}")

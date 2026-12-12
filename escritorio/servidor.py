@@ -23,6 +23,7 @@ from src.servicios.ia import crear_cliente_ia
 from src.core.modelos import Factura
 from src.core.validaciones import validar_factura
 from src.servicios.almacen import calcular_hash_archivo, guardar_factura_excel
+from src.servicios.webhooks import ErrorWebhook, crear_cliente_webhooks, validar_url_webhook
 
 if getattr(sys, "frozen", False):
     RAIZ = Path(sys.executable).resolve().parent
@@ -50,10 +51,34 @@ def _ia():
     return crear_cliente_ia(env_path=RAIZ / ".env")
 
 
+def _webhooks():
+    return crear_cliente_webhooks(env_path=RAIZ / ".env", config_json_path=CONFIG.ruta_config_webhooks)
+
+
 def _serializar_resultado(res: dict[str, Any]) -> dict[str, Any]:
     """Convierte un resultado del pipeline en JSON serializable."""
     org = res.get("organizacion")
     proc = res.get("procesamiento")
+    enr = res.get("enrutamiento")
+    enr_datos = enr.datos if enr and isinstance(enr.datos, dict) else {}
+    decision = enr_datos.get("decision")
+    if isinstance(decision, dict):
+        decision_val = lambda campo: decision.get(campo)
+    else:
+        decision_val = lambda campo: getattr(decision, campo, None)
+    enrutamiento = None if enr is None else {
+        "estado": enr.estado,
+        "mensaje": enr.mensaje,
+        "tipo": decision_val("tipo"),
+        "confianza": decision_val("confianza"),
+        "razon": decision_val("razon"),
+        "senales": decision_val("senales"),
+        "origen_decision": decision_val("origen_decision"),
+        "webhook_enviado": bool(enr_datos.get("webhook_enviado", False)),
+        "webhook_url": enr_datos.get("webhook_url", ""),
+        "webhook_status": enr_datos.get("webhook_status"),
+        "webhook_error": enr_datos.get("webhook_error"),
+    }
     return {
         "archivo": res["archivo"],
         "estado": res["estado"],
@@ -63,6 +88,7 @@ def _serializar_resultado(res: dict[str, Any]) -> dict[str, Any]:
         "razon": org.datos.get("razon") if org and org.datos else None,
         "factura": _serializar_factura(proc.datos.get("factura") if proc and proc.datos else None),
         "ruta_salida": str(proc.datos.get("ruta_salida", "")) if proc and proc.datos else None,
+        "enrutamiento": enrutamiento,
     }
 
 
@@ -80,6 +106,11 @@ def _serializar_factura(f: Any) -> dict | None:
 
 
 # ── Endpoints ──────────────────────────────────────────────────────────────
+
+@app.get("/api/salud")
+def salud():
+    return {"ok": True, "servicio": "oficina-automatica"}
+
 
 @app.get("/api/estado")
 def estado():
@@ -99,6 +130,7 @@ def estado():
         "entrada_count": sum(1 for p in CONFIG.dir_entrada.iterdir() if _es_archivo_procesable(p)),
         "revisar_count": sum(1 for p in CONFIG.dir_revisar.iterdir() if _es_archivo_procesable(p)),
         "resumenes_count": sum(1 for p in CONFIG.dir_resumenes.iterdir() if p.suffix == ".md"),
+        "webhooks": _webhooks().config.resumen_seguro(),
     }
 
 
@@ -129,7 +161,7 @@ async def subir_archivos(archivos: list[UploadFile] = File(...)):
 @app.post("/api/procesar")
 def procesar_todo():
     ia = _ia()
-    resultados = procesar_entrada(config=CONFIG, ia=ia)
+    resultados = procesar_entrada(config=CONFIG, ia=ia, webhooks=_webhooks())
     return {
         "resultados": [_serializar_resultado(r) for r in resultados],
         "llamadas_realizadas": ia.llamadas_realizadas,
@@ -184,7 +216,7 @@ def reprocesar_todos():
     resultados = []
     for ruta in archivos:
         destino = mover_sin_sobrescribir(ruta, CONFIG.dir_entrada)
-        resultado = procesar_archivo(destino, config=CONFIG, ia=ia)
+        resultado = procesar_archivo(destino, config=CONFIG, ia=ia, webhooks=_webhooks())
         resultados.append(_serializar_resultado(resultado))
 
     return {
@@ -201,7 +233,7 @@ def reenviar_a_entrada(nombre: str):
         raise HTTPException(status_code=404, detail=f"No se encontró {nombre} en revisar/")
     destino = mover_sin_sobrescribir(ruta, CONFIG.dir_entrada)
     ia = _ia()
-    resultado = procesar_archivo(destino, config=CONFIG, ia=ia)
+    resultado = procesar_archivo(destino, config=CONFIG, ia=ia, webhooks=_webhooks())
     return _serializar_resultado(resultado)
 
 
@@ -218,15 +250,63 @@ def registrar_corregida(nombre: str, datos: dict):
         impuestos=float(datos.get("impuestos", 0)),
         total=float(datos.get("total", 0)),
         archivo_origen=nombre,
+        categoria=str(datos.get("categoria", "facturas") or "facturas"),
     )
     valida, motivo = validar_factura(factura)
     if not valida:
         raise HTTPException(status_code=400, detail=motivo)
     hash_archivo = calcular_hash_archivo(ruta)
     registrado, msg = guardar_factura_excel(factura, CONFIG.ruta_excel, hash_archivo)
-    categoria = datos.get("categoria", "facturas")
+    categoria = str(datos.get("categoria", "facturas") or "facturas")
     mover_sin_sobrescribir(ruta, CONFIG.dir_procesados / categoria)
     return {"registrado": registrado, "mensaje": msg}
+
+
+@app.get("/api/webhooks")
+def obtener_webhooks():
+    return _webhooks().config.resumen_seguro()
+
+
+@app.post("/api/webhooks")
+def guardar_webhooks(datos: dict[str, Any]):
+    cliente = _webhooks()
+    cfg = cliente.config
+    for campo in ("webhook_facturas_url", "webhook_tickets_url", "webhook_revisar_url"):
+        valor = str(datos.get(campo, getattr(cfg, campo)) or "").strip()
+        valido, motivo = validar_url_webhook(valor)
+        if not valido:
+            raise HTTPException(status_code=400, detail=f"{campo}: {motivo}")
+        setattr(cfg, campo, valor)
+    if datos.get("limpiar_token"):
+        cfg.webhook_token = ""
+    elif datos.get("webhook_token"):
+        cfg.webhook_token = str(datos["webhook_token"])
+    for campo in ("webhook_incluir_archivo", "webhook_reconfirmar_ia"):
+        if campo in datos:
+            setattr(cfg, campo, bool(datos[campo]))
+    if "webhook_max_mb" in datos:
+        try:
+            cfg.webhook_max_mb = float(datos["webhook_max_mb"])
+            if cfg.webhook_max_mb < 0:
+                raise ValueError
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="webhook_max_mb debe ser un número mayor o igual a cero.")
+    cfg.guardar_en_json(CONFIG.ruta_config_webhooks)
+    return cfg.resumen_seguro()
+
+
+@app.post("/api/webhooks/probar")
+def probar_webhook(datos: dict[str, Any]):
+    tipo = str(datos.get("tipo", ""))
+    if tipo not in ("factura", "ticket", "revisar"):
+        raise HTTPException(status_code=400, detail="tipo debe ser factura, ticket o revisar.")
+    url = datos.get("url")
+    try:
+        resultado = _webhooks().probar_webhook(tipo=tipo, url_override=url)
+    except ErrorWebhook as exc:
+        status = 400 if (not url and not _webhooks().config.esta_configurado(tipo)) else 502
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+    return {"ok": True, **resultado}
 
 
 @app.get("/")

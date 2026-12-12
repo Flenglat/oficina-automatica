@@ -7,6 +7,7 @@
   const API = "";           // mismo origen, servidor FastAPI
   const S = {
     ia: { proveedor: "?", modelo_texto: "?", modelo_vision: "?", limite_gasto_usd: 1, max_llamadas: 100, llamadas_realizadas: 0, gasto_estimado_usd: 0 },
+    webhooks: { token_configurado: false, activo: false, webhook_facturas_url: "", webhook_tickets_url: "", webhook_revisar_url: "", webhook_incluir_archivo: true, webhook_max_mb: 5, webhook_reconfirmar_ia: false },
     cola: [],               // archivos en entrada/ (nombre, tam, estado local)
     gastos: [],
     resumenes: [],
@@ -109,6 +110,7 @@
     try { S.gastos = await api("GET", "/api/gastos"); } catch {}
     try { S.resumenes = await api("GET", "/api/resumenes"); } catch {}
     try { S.revisar = await api("GET", "/api/revisar"); } catch {}
+    try { S.webhooks = await api("GET", "/api/webhooks"); } catch {}
     if (S.gastos.length && S.gastoSel === null) S.gastoSel = 0;
     if (S.resumenes.length && S.resumenSel === null) S.resumenSel = 0;
   }
@@ -156,6 +158,8 @@
     const totalGasto = S.gastos.reduce((a, g) => a + (+g.total || 0), 0);
     const pend = S.cola.filter((f) => f.estado === "pendiente").length;
     const ia = S.ia;
+    const wh = S.webhooks;
+    const decisionReciente = [...S.cola].reverse().find((f) => f.enrutamiento)?.enrutamiento;
     return `
     <div class="grid g-4">
       ${kpi("En entrada/", pend, pend ? "listos para procesar" : "bandeja vacía", I.inbox, "var(--accent-soft)", "var(--accent)")}
@@ -170,6 +174,8 @@
       <div class="card-b">
         <div class="flow">
           <div class="flow-node"><div class="t">${I.inbox.replace("<svg", '<svg width="16" height="16"')} entrada/</div><div class="d">Archivos crudos</div><div class="n">${pend} pendiente(s)</div></div>
+          <div class="flow-arrow">${I.arrow}</div>
+          <div class="flow-node"><div class="t">4 · Enrutador nube</div><div class="d">${decisionReciente ? `Última decisión: ${esc(decisionReciente.tipo || "revisar")}` : "Decide factura vs ticket"}</div><div class="n">Webhooks: ${wh.activo ? "configurados" : "sin configurar"}</div></div>
           <div class="flow-arrow">${I.arrow}</div>
           <div class="flow-node"><div class="t">1 · Organizador</div><div class="d">Clasifica con IA y mueve a procesados/</div><div class="n">organizar_archivo()</div></div>
           <div class="flow-arrow">${I.arrow}</div>
@@ -264,6 +270,7 @@
           <div style="min-width:0;flex:1"><div class="qname">${esc(it.nombre)}</div><div class="qmeta">${tamano(it.tam)}</div></div>
           ${est}
         </div>
+        ${it.enrutamiento ? `<div class="row wrap" style="margin-top:7px"><span class="badge b-neutral">${esc(it.enrutamiento.tipo || "sin decisión")}</span>${it.enrutamiento.webhook_enviado ? '<span class="badge b-facturas">webhook ✓</span>' : it.enrutamiento.webhook_error ? '<span class="badge b-revisar">webhook error</span>' : ""}</div>` : ""}
         ${it.mensaje ? `<div class="qmsg">${esc(it.mensaje)}</div>` : ""}
       </div>`;
     }).join("");
@@ -457,7 +464,9 @@
   // Configuración
   function vConfig() {
     const ia = S.ia;
+    const wh = S.webhooks;
     return `
+    <div class="stack">
     <div class="grid g-main">
       <div class="card">
         <div class="card-h"><h2>Estado del proveedor de IA</h2><span class="sub">.env · src/servicios/ia.py</span></div>
@@ -486,6 +495,28 @@
           <li><span>Nunca se borran archivos; lo dudoso va a <code>revisar/</code>.</span></li>
         </ol></div>
       </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Webhooks en la nube (Make / n8n / Pipedream)</h2><span class="sub">${wh.activo ? "Activos" : "Sin configurar"}</span></div>
+      <div class="card-b">
+        <div class="grid g-main">
+          <label class="stack small">Facturas<input class="input" id="whFacturas" type="url" placeholder="https://..." value="${esc(wh.webhook_facturas_url || "")}"></label>
+          <label class="stack small">Tickets<input class="input" id="whTickets" type="url" placeholder="https://..." value="${esc(wh.webhook_tickets_url || "")}"></label>
+          <label class="stack small">Revisión<input class="input" id="whRevisar" type="url" placeholder="https://..." value="${esc(wh.webhook_revisar_url || "")}"></label>
+          <label class="stack small">Token Bearer / X-Webhook-Token<input class="input" id="whToken" type="password" autocomplete="new-password" placeholder="${wh.token_configurado ? "Token guardado (déjalo vacío para conservarlo)" : "Opcional"}"></label>
+          <label class="stack small">Tamaño máximo (MB)<input class="input" id="whMaxMb" type="number" min="0" step="0.5" value="${Number(wh.webhook_max_mb ?? 5)}"></label>
+        </div>
+        <div class="row wrap" style="margin:14px 0;gap:18px">
+          <label class="row small"><input id="whIncluir" type="checkbox" ${wh.webhook_incluir_archivo ? "checked" : ""}> Incluir archivo en base64</label>
+          <label class="row small"><input id="whReconfirmar" type="checkbox" ${wh.webhook_reconfirmar_ia ? "checked" : ""}> Reconfirmar ticket vs factura con IA</label>
+        </div>
+        <div class="row wrap">
+          <button class="btn primary" data-act="guardar-webhooks">Guardar webhooks</button>
+          <button class="btn" data-act="probar-facturas">Probar Facturas</button>
+          <button class="btn" data-act="probar-tickets">Probar Tickets</button>
+        </div>
+      </div>
+    </div>
     </div>`;
   }
 
@@ -496,7 +527,7 @@
     gastos:   { titulo: "Gastos",            crumb: "salida/gastos.xlsx",      fn: vGastos },
     resumenes:{ titulo: "Resúmenes",         crumb: "salida/resumenes/",       fn: vResumenes },
     revisar:  { titulo: "Revisión humana",   crumb: "procesados/revisar/",     fn: vRevisar },
-    config:   { titulo: "Configuración IA",  crumb: ".env · servicios/ia.py",  fn: vConfig },
+    config:   { titulo: "IA y Webhooks",  crumb: ".env · webhooks",  fn: vConfig },
   };
 
   function pintar() {
@@ -519,6 +550,31 @@
     if (t.dataset.tipo != null)  { S.filtroGastos.tipo = t.dataset.tipo; S.gastoSel = null; pintar(); return; }
 
     const act = t.dataset.act;
+
+    if (act === "guardar-webhooks") {
+      try {
+        S.webhooks = await api("POST", "/api/webhooks", {
+          webhook_facturas_url: $("#whFacturas").value,
+          webhook_tickets_url: $("#whTickets").value,
+          webhook_revisar_url: $("#whRevisar").value,
+          webhook_token: $("#whToken").value,
+          webhook_incluir_archivo: $("#whIncluir").checked,
+          webhook_reconfirmar_ia: $("#whReconfirmar").checked,
+          webhook_max_mb: Number($("#whMaxMb").value || 0),
+        });
+        toast("Configuración de webhooks guardada.");
+        pintar();
+      } catch (err) { toast(err.message, "error"); }
+      return;
+    }
+    if (act === "probar-facturas" || act === "probar-tickets") {
+      const tipo = act === "probar-facturas" ? "factura" : "ticket";
+      try {
+        const r = await api("POST", "/api/webhooks/probar", { tipo });
+        toast(`Prueba ${tipo} correcta (HTTP ${r.status}).`);
+      } catch (err) { toast(err.message, "error"); }
+      return;
+    }
 
     if (act === "ir-procesar") { location.hash = "procesar"; await espera(80); await ejecutarPipeline(); return; }
     if (act === "ir-subir")    { location.hash = "procesar"; return; }
@@ -683,7 +739,7 @@
       const res = await api("POST", "/api/procesar");
       res.resultados.forEach((r) => {
         const item = S.cola.find((f) => f.nombre === r.archivo);
-        if (item) { item.estado = r.estado; item.mensaje = r.mensaje; }
+        if (item) { item.estado = r.estado; item.mensaje = r.mensaje; item.enrutamiento = r.enrutamiento; }
         actividad(r.estado === "ok" ? "ok" : "revisar", r.archivo, r.mensaje, r.categoria);
       });
       toast(`${res.resultados.length} archivo(s) procesados.`, res.resultados.some((r) => r.estado !== "ok") ? "revisar" : "ok");
@@ -702,9 +758,17 @@
     try { S.resumenes = await api("GET", "/api/resumenes"); } catch {}
     try { S.revisar = await api("GET", "/api/revisar"); } catch {}
     try {
-      S.cola = (await api("GET", "/api/entrada")).map((f) => ({ ...f, estado: "pendiente" }));
+      const anteriores = new Map(S.cola.map((f) => [f.nombre, f]));
+      const entrada = (await api("GET", "/api/entrada")).map((f) => {
+        const anterior = anteriores.get(f.nombre);
+        return anterior?.enrutamiento ? { ...f, ...anterior } : { ...f, estado: "pendiente" };
+      });
+      const pendientes = new Set(entrada.map((f) => f.nombre));
+      const procesados = S.cola.filter((f) => f.estado !== "pendiente" && !pendientes.has(f.nombre));
+      S.cola = [...entrada, ...procesados];
     } catch {}
     await cargarEstado();
+    try { S.webhooks = await api("GET", "/api/webhooks"); } catch {}
     pintar();
   }
 

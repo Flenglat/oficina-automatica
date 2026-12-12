@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: oficina-automatica
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/salud
+    envVars:
+      - key: IA_PROVEEDOR
+        value: openrouter
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_MODELO
+        value: qwen/qwen3-8b:free
+      - key: OPENROUTER_MODELO_VISION
+        value: qwen/qwen2.5-vl-7b-instruct:free
+      - key: WEBHOOK_FACTURAS_URL
+        sync: false
+      - key: WEBHOOK_TICKETS_URL
+        sync: false
+      - key: WEBHOOK_REVISAR_URL
+        sync: false
+      - key: WEBHOOK_TOKEN
+        sync: false
+      - key: WEBHOOK_INCLUIR_ARCHIVO
+        value: "true"
+      - key: WEBHOOK_MAX_MB
+        value: "5"
